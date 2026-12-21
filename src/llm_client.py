@@ -125,14 +125,19 @@ class LLMExtractor:
             ],
         )
 
-        payload = response.choices[0].message.content
-        if not payload:
+        choices = getattr(response, "choices", None)
+        if not choices:
+            raise ValueError("The model response did not contain a completion.")
+        message = getattr(choices[0], "message", None)
+        payload = getattr(message, "content", None)
+        if not isinstance(payload, str) or not payload.strip():
             raise ValueError("The model returned an empty response.")
-        if response.usage is None:
+        usage = getattr(response, "usage", None)
+        if usage is None:
             raise ValueError("The API response did not include token usage.")
 
         return Extraction(
             payload=payload,
-            prompt_tokens=response.usage.prompt_tokens,
-            completion_tokens=response.usage.completion_tokens,
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
         )

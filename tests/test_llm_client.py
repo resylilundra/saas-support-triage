@@ -122,6 +122,23 @@ def test_extractor_rejects_empty_response(monkeypatch):
         extractor.extract("s", "b")
 
 
+def test_extractor_rejects_response_without_choices(monkeypatch):
+    class EmptyChoices:
+        def create(self, **request):
+            return SimpleNamespace(
+                choices=[],
+                usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+            )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    extractor = llm_client.LLMExtractor(
+        client_factory=make_client_factory(EmptyChoices())
+    )
+
+    with pytest.raises(ValueError, match="did not contain a completion"):
+        extractor.extract("s", "b")
+
+
 def test_extractor_does_not_hide_api_errors(monkeypatch):
     completions = FakeCompletions(error=RuntimeError("API unavailable"))
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")

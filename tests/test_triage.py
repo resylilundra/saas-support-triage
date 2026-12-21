@@ -132,3 +132,8 @@ def test_retries_are_bounded():
         pipeline.triage(ticket())
 
     assert extractor.calls == 3
+
+
+def test_negative_retry_count_is_rejected():
+    with pytest.raises(ValueError, match="non-negative"):
+        TriagePipeline(FakeExtractor(fields()), max_validation_retries=-1)

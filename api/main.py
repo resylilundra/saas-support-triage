@@ -86,11 +86,17 @@ def create_app(
     """Create an API with injectable pipeline components for offline tests."""
     if max_request_bytes < 1:
         raise ValueError("max_request_bytes must be positive.")
-    if triage_pipeline is None or retriever is None or answerer is None:
+    if any(
+        component is None
+        for component in (triage_pipeline, retriever, answerer)
+    ):
         defaults = _default_dependencies()
-        triage_pipeline = triage_pipeline or defaults[0]
-        retriever = retriever or defaults[1]
-        answerer = answerer or defaults[2]
+        if triage_pipeline is None:
+            triage_pipeline = defaults[0]
+        if retriever is None:
+            retriever = defaults[1]
+        if answerer is None:
+            answerer = defaults[2]
 
     app = FastAPI(title="Nimbus Support Triage API", version="1.0.0")
     app.state.triage_pipeline = triage_pipeline
@@ -101,20 +107,33 @@ def create_app(
     @app.middleware("http")
     async def enforce_request_controls(request: Request, call_next: Any) -> Any:
         content_length = request.headers.get("content-length")
-        if content_length and int(content_length) > max_request_bytes:
-            return JSONResponse(
-                status_code=413,
-                content={"detail": "Request body exceeds the configured size limit."},
-            )
+        if content_length is not None:
+            normalized_length = content_length.strip()
+            if not normalized_length.isascii() or not normalized_length.isdigit():
+                return JSONResponse(
+                    status_code=400,
+                    content={"detail": "Content-Length must be a non-negative integer."},
+                )
+            if int(normalized_length) > max_request_bytes:
+                return JSONResponse(
+                    status_code=413,
+                    content={
+                        "detail": "Request body exceeds the configured size limit."
+                    },
+                )
         body = await request.body()
         if len(body) > max_request_bytes:
             return JSONResponse(
                 status_code=413,
-                content={"detail": "Request body exceeds the configured size limit."},
+                content={
+                    "detail": "Request body exceeds the configured size limit."
+                },
             )
         if request.url.path != "/health" and required_api_key:
             provided = request.headers.get("X-API-Key", "")
-            if not hmac.compare_digest(provided, required_api_key):
+            if not hmac.compare_digest(
+                provided.encode("utf-8"), required_api_key.encode("utf-8")
+            ):
                 return JSONResponse(
                     status_code=401,
                     content={"detail": "A valid X-API-Key header is required."},

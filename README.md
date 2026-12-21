@@ -113,8 +113,10 @@ python -m scripts.judge_agreement --input data/judge_sample.csv
 The FastAPI app exposes `GET /health`, `POST /triage`, and `POST /answer`.
 Requests require `id`, `subject`, and `body`; unknown fields are rejected.
 `API_KEY` optionally protects both POST routes with an `X-API-Key` header,
-and `MAX_REQUEST_BYTES` limits request bodies. The default triage and answer
-providers use OpenAI, so set `OPENAI_API_KEY` before calling those routes.
+and `MAX_REQUEST_BYTES` limits request bodies. Invalid `Content-Length` values
+are rejected, and malformed model responses or negative retry settings fail
+explicitly. The default triage and answer providers use OpenAI, so set
+`OPENAI_API_KEY` before calling those routes.
 
 Build the local vector index before using `/answer`, with the same embedding
 provider and dimensions configured for the API:

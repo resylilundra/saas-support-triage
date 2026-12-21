@@ -36,6 +36,8 @@ class TriagePipeline:
         *,
         max_validation_retries: int = 2,
     ) -> None:
+        if max_validation_retries < 0:
+            raise ValueError("max_validation_retries must be non-negative.")
         self.extractor = extractor or LLMExtractor()
         self.max_validation_retries = max_validation_retries
 
