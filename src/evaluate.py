@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
 import math
 import statistics
@@ -9,6 +10,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
+from . import config
+from .batch import run_batch
 from .llm_client import DEFAULT_MODEL, LLMExtractor
 from .triage import TriagePipeline
 
@@ -79,6 +82,15 @@ def _percentile_50(values: Sequence[float]) -> float:
     return statistics.median(ordered)
 
 
+def estimated_max_cost(tickets: Sequence[dict[str, Any]]) -> float:
+    """Conservatively bound a live extraction run before any API request."""
+    tokens = sum(len((ticket["subject"] + ticket["body"]).encode("utf-8")) for ticket in tickets)
+    attempts = config.LLM_MAX_ATTEMPTS_PER_MODEL * (1 + len(config.CHAT_FALLBACK_MODELS))
+    return tokens * attempts * (
+        config.CHAT_INPUT_USD_PER_1M_TOKENS + config.CHAT_OUTPUT_USD_PER_1M_TOKENS
+    ) / 1_000_000
+
+
 def run(
     pipeline: TriagePipeline,
     tickets: Sequence[dict[str, Any]],
@@ -87,6 +99,7 @@ def run(
     split: str = "dev",
     input_usd_per_1m_tokens: float = INPUT_USD_PER_1M_TOKENS,
     output_usd_per_1m_tokens: float = OUTPUT_USD_PER_1M_TOKENS,
+    concurrency: int = 1,
 ) -> dict[str, Any]:
     """Score a pipeline against gold labels and return a JSON-serializable report."""
     labels_by_id = {label["id"]: label for label in labels}
@@ -105,10 +118,26 @@ def run(
     input_tokens = 0
     output_tokens = 0
 
-    for index, ticket in enumerate(tickets, start=1):
+    def triage_one(ticket: dict[str, Any]) -> tuple[Any, float]:
         started_at = time.perf_counter()
-        result = pipeline.triage(ticket)
-        latencies_ms.append((time.perf_counter() - started_at) * 1000)
+        return pipeline.triage(ticket), (time.perf_counter() - started_at) * 1000
+
+    if concurrency > 1:
+        async def worker(ticket: dict[str, Any]) -> tuple[Any, float]:
+            return await asyncio.to_thread(triage_one, ticket)
+
+        batch = asyncio.run(run_batch(tickets, worker, concurrency=concurrency))
+        failures = [item.error for item in batch if item.error]
+        if failures:
+            raise RuntimeError(f"{len(failures)} ticket(s) failed; first error: {failures[0]}")
+        completed = [item.value for item in batch]
+    else:
+        completed = [triage_one(ticket) for ticket in tickets]
+
+    for ticket, completed_item in zip(tickets, completed, strict=True):
+        assert completed_item is not None
+        result, latency = completed_item
+        latencies_ms.append(latency)
 
         label = labels_by_id[ticket["id"]]
         prediction = result.as_dict()
@@ -127,7 +156,6 @@ def run(
 
         input_tokens += result.prompt_tokens
         output_tokens += result.completion_tokens
-        print(f"Processed {index}/{len(tickets)}: {ticket['id']}")
 
     total = len(tickets)
     accuracy = {
@@ -211,6 +239,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="dev is the 40-ticket tuning set; holdout is 16 unseen tickets.",
     )
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--concurrency", type=int, default=config.BATCH_CONCURRENCY)
+    parser.add_argument("--max-cost-usd", type=float, default=1.0)
     parser.add_argument(
         "--output",
         type=Path,
@@ -231,8 +261,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error("--limit must be at least 1")
         tickets = tickets[: args.limit]
 
+    if args.concurrency < 1:
+        parser.error("--concurrency must be at least 1")
+    if args.max_cost_usd < 0:
+        parser.error("--max-cost-usd must be non-negative")
+    maximum = estimated_max_cost(tickets)
+    if maximum > args.max_cost_usd:
+        parser.error(
+            f"Estimated maximum cost ${maximum:.6f} exceeds --max-cost-usd "
+            f"${args.max_cost_usd:.6f}; no API call was made."
+        )
+
     pipeline = TriagePipeline(LLMExtractor(model=args.model))
-    report = run(pipeline, tickets, labels, split=args.split)
+    report = run(pipeline, tickets, labels, split=args.split, concurrency=args.concurrency)
     print_report(report)
 
     output = args.output or PROJECT_ROOT / "reports" / f"{args.split}_report.json"

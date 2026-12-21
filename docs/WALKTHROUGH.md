@@ -45,6 +45,19 @@ of truth.
 3. Why return per-item batch errors? One malformed ticket should not discard the
    successfully processed tickets in the same request.
 
+### Task 6 completion
+
+The live triage evaluation now accepts `--concurrency` and `--max-cost-usd`.
+It estimates the maximum retry-and-fallback cost before making a paid request,
+then runs independent tickets through the bounded batch runner. `make_embedder`
+centralizes embedding-provider selection, while API request logs contain only a
+ticket hash and length. `JsonFormatter` provides a JSON-lines formatter for the
+application logging configuration.
+
+The estimate intentionally over-approximates byte length as tokens. This can
+reject a safe run, but cannot understate the configured retry/fallback budget.
+Provider invoices remain authoritative.
+
 ## Task 0: Hygiene and statistical rigor
 
 **What was built**

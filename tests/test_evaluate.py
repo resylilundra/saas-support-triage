@@ -156,3 +156,10 @@ def test_main_writes_holdout_report(monkeypatch, tmp_path):
     assert report["evaluated"] == 16
     for scores in report["accuracy"].values():
         assert scores["correct"] == 16
+
+
+def test_main_refuses_a_live_run_over_the_cost_guard(monkeypatch):
+    monkeypatch.setattr(evaluate, "estimated_max_cost", lambda *args: 2.0)
+
+    with pytest.raises(SystemExit):
+        evaluate.main(["--limit", "1", "--max-cost-usd", "1"])

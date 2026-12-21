@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import hmac
+import logging
+import time
+import uuid
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,12 +13,15 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src import config
-from src.llm_client import LLMExtractor
+from src.factories import make_embedder
 from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
-from src.rag.embed import FakeEmbedder, LocalMultilingualEmbedder, OpenAIEmbedder
 from src.rag.retrieve import Retriever
 from src.rag.store import QdrantVectorStore
 from src.triage import TriagePipeline
+from src.structured_logging import ticket_metadata
+
+
+LOGGER = logging.getLogger(__name__)
 
 
 class TicketRequest(BaseModel):
@@ -56,17 +62,8 @@ class AnswerResponse(BaseModel):
 
 
 def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]:
-    triage_pipeline = TriagePipeline(LLMExtractor(model=config.CHAT_MODEL))
-    if config.EMBEDDING_PROVIDER == "openai":
-        embedder = OpenAIEmbedder()
-    elif config.EMBEDDING_PROVIDER == "local":
-        embedder = LocalMultilingualEmbedder()
-    elif config.EMBEDDING_PROVIDER == "fake":
-        embedder = FakeEmbedder()
-    else:
-        raise ValueError(
-            "EMBEDDING_PROVIDER must be one of: fake, openai, local."
-        )
+    triage_pipeline = TriagePipeline()
+    embedder = make_embedder()
     store = QdrantVectorStore(
         vector_size=embedder.vector_size,
         location=config.QDRANT_PATH,
@@ -146,6 +143,8 @@ def create_app(
 
     @app.post("/triage", response_model=TriageResponse)
     def triage(ticket: TicketRequest, request: Request) -> dict[str, Any]:
+        started = time.perf_counter()
+        request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         try:
             result = request.app.state.triage_pipeline.triage(
                 ticket.model_dump()
@@ -160,6 +159,18 @@ def create_app(
                 status_code=503,
                 detail=f"Triage service unavailable: {error}",
             ) from error
+        LOGGER.info(
+            "triage_request",
+            extra={
+                "request_id": request_id,
+                "model": getattr(request.app.state.triage_pipeline.extractor, "model", "injected"),
+                "tokens_in": result.prompt_tokens,
+                "tokens_out": result.completion_tokens,
+                "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+                "outcome": "ok",
+                **ticket_metadata(ticket.model_dump()),
+            },
+        )
         return result.as_dict()
 
     @app.post("/answer", response_model=AnswerResponse)
