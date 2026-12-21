@@ -66,10 +66,12 @@ class LLMExtractor:
         self,
         *,
         model: str = DEFAULT_MODEL,
+        system_prompt: str = SYSTEM_PROMPT,
         api_key: str | None = None,
         client_factory: ClientFactory | None = None,
     ) -> None:
         self.model = model
+        self.system_prompt = system_prompt
         self._api_key = api_key
         self._client_factory = client_factory
         self._client: Any | None = None
@@ -117,7 +119,7 @@ class LLMExtractor:
             temperature=0,
             response_format={"type": "json_object"},
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": self.system_prompt},
                 {"role": "user", "content": user_content},
             ],
         )
