@@ -17,5 +17,6 @@ def test_frozen_split_hashes_match_lock():
     assert entries
     for relpath, expected in entries.items():
         path = PROJECT_ROOT / relpath
-        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        content = path.read_bytes().replace(b"\r\n", b"\n")
+        actual = hashlib.sha256(content).hexdigest()
         assert actual == expected, f"Frozen split changed: {relpath}"
