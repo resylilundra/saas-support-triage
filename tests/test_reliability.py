@@ -3,6 +3,7 @@ import asyncio
 import pytest
 
 from src.batch import run_batch
+from src.factories import make_embedder
 from src.llm_client import Extraction
 from src.reliability import CachedFallbackExtractor, ResponseCache
 
@@ -76,3 +77,9 @@ def test_batch_preserves_order_and_isolates_failures():
     assert results[0].value == 2
     assert isinstance(results[1].error, RuntimeError)
     assert results[2].value == 6
+
+
+def test_embedding_factory_swaps_to_fake_provider():
+    assert make_embedder("fake").model_name == "fake-sha256"
+    with pytest.raises(ValueError, match="EMBEDDING_PROVIDER"):
+        make_embedder("unknown")
