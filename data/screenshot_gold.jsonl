@@ -1,0 +1,12 @@
+{"id": "login-invalid-session", "image_path": "data/screenshots/login-invalid-session.png", "visible_error_text": "Your session has expired", "ui_area": "login", "readable": true, "synthetic": true}
+{"id": "login-sso-denied", "image_path": "data/screenshots/login-sso-denied.png", "visible_error_text": "SSO access denied", "ui_area": "login", "readable": true, "synthetic": true}
+{"id": "billing-card-declined", "image_path": "data/screenshots/billing-card-declined.png", "visible_error_text": "Card payment failed", "ui_area": "billing", "readable": true, "synthetic": true}
+{"id": "billing-invoice-pending", "image_path": "data/screenshots/billing-invoice-pending.png", "visible_error_text": "Invoice is still processing", "ui_area": "billing", "readable": true, "synthetic": true}
+{"id": "export-failed", "image_path": "data/screenshots/export-failed.png", "visible_error_text": "Export could not be created", "ui_area": "exports", "readable": true, "synthetic": true}
+{"id": "export-permission", "image_path": "data/screenshots/export-permission.png", "visible_error_text": "You do not have export permission", "ui_area": "exports", "readable": true, "synthetic": true}
+{"id": "api-rate-limit", "image_path": "data/screenshots/api-rate-limit.png", "visible_error_text": "Error 429: rate limit exceeded", "ui_area": "api", "readable": true, "synthetic": true}
+{"id": "api-key-invalid", "image_path": "data/screenshots/api-key-invalid.png", "visible_error_text": "Invalid API key", "ui_area": "api", "readable": true, "synthetic": true}
+{"id": "roles-forbidden", "image_path": "data/screenshots/roles-forbidden.png", "visible_error_text": "You cannot change this role", "ui_area": "user management", "readable": true, "synthetic": true}
+{"id": "notifications-disabled", "image_path": "data/screenshots/notifications-disabled.png", "visible_error_text": "Notifications are disabled", "ui_area": "notifications", "readable": true, "synthetic": true}
+{"id": "integration-disconnected", "image_path": "data/screenshots/integration-disconnected.png", "visible_error_text": "Integration disconnected", "ui_area": "integrations", "readable": true, "synthetic": true}
+{"id": "integration-auth", "image_path": "data/screenshots/integration-auth.png", "visible_error_text": "Reconnect your calendar account", "ui_area": "integrations", "readable": true, "synthetic": true}

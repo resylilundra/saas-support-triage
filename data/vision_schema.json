@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["visible_error_text", "ui_area", "readable"],
+  "properties": {
+    "visible_error_text": {"type": "string", "maxLength": 1000},
+    "ui_area": {"type": "string", "maxLength": 200},
+    "readable": {"type": "boolean"}
+  }
+}
