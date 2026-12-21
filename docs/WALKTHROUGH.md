@@ -461,3 +461,41 @@
    running process from an application that is not serving its health route.
 3. **Why keep deployment outside this task?** A production deployment needs
    explicit platform, secrets, cost, privacy, and exposure approvals.
+
+## Task 9: Optional extension
+
+**Status**
+
+- Deferred. The optional task's specific deliverable and acceptance criteria
+  were not present in the active task context, so no unrelated functionality
+  was added.
+
+## Task 10: Runbook and interview preparation
+
+**What was added**
+
+- Added a Makefile for offline test/lint checks, fake KB indexing, dev RAG
+  evaluation, and local API startup.
+- Added Windows PowerShell and Linux/WSL clean-checkout setup instructions,
+  offline operating steps, evaluation cautions, and troubleshooting notes.
+- Added interview questions and concise explanations of system design,
+  evaluation, safety, and production limitations.
+
+**Files changed**
+
+- `Makefile`
+- `docs/RUNBOOK.md`
+- `docs/INTERVIEW.md`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Likely interview questions**
+
+1. **Why include both Makefile targets and direct commands?** The direct
+   commands work without GNU Make, while targets reduce repetitive local
+   workflow steps.
+2. **Why state that the remote clone may not include local commits?** No push
+   was requested, so a GitHub clone necessarily reflects only published refs.
+3. **Why defer the optional extension?** A meaningful implementation requires
+   a clear scope and measurable acceptance criteria rather than speculation.
