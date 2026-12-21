@@ -104,3 +104,65 @@
 3. **Why is the hard-ticket label set marked unreviewed?** Synthetic labels
    have not been independently validated, so reporting them as gold truth
    would overstate their reliability.
+
+## Task 2: RAG core
+
+**What was built**
+
+- Added fixed-size overlapping and Markdown-heading chunkers with deterministic
+  UUID chunk IDs and article/language/topic/position metadata.
+- Added fake, OpenAI, and lazy optional sentence-transformers embedder adapters.
+  Embedding batches report token counts and estimated cost.
+- Added a small vector-store protocol and Qdrant local-mode implementation with
+  optional language filtering, plus article-deduplicated retrieval.
+- Added an offline KB indexing CLI; the default provider is deterministic and
+  cost-free, while OpenAI indexing checks a conservative byte-based cost bound
+  before making requests.
+
+**Files changed**
+
+- `src/config.py`
+- `src/rag/__init__.py`
+- `src/rag/chunk.py`
+- `src/rag/embed.py`
+- `src/rag/store.py`
+- `src/rag/retrieve.py`
+- `scripts/index_kb.py`
+- `tests/test_rag_core.py`
+- `requirements.txt`
+- `requirements-experiments.txt`
+- `.env.example`
+- `.gitignore`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Key design decisions**
+
+- Chunk IDs are deterministic UUIDs derived from article identity, position,
+  strategy, and text, satisfying Qdrant's ID contract while making repeated
+  indexing idempotent.
+- `VectorStore` is intentionally narrow: upsert chunks and search vectors.
+  Retrieval takes care of embedding and deduplicating results by article, so a
+  different store can be added without changing the answer pipeline.
+- `sentence-transformers` is an optional dependency, isolated in
+  `requirements-experiments.txt` because it brings heavy ML dependencies. The
+  adapter imports it only when the local provider is actually used.
+
+**Trade-offs and known limitations**
+
+- The fake embedder is reproducible but not semantic; it validates plumbing,
+  filters, and persistence behavior, not retrieval quality.
+- Local embedding token counts are word-based estimates, and only paid provider
+  usage has provider-reported token counts.
+- OpenAI embedding prices are configurable estimates; verify the provider's
+  current pricing before reporting costs.
+
+**Likely interview questions**
+
+1. **Why separate chunking from retrieval?** Chunk strategies can be compared
+   independently, while retrieval/store APIs remain stable.
+2. **Why use a fake embedder?** It makes tests deterministic and network-free
+   while exercising the same indexing and search path.
+3. **Why keep Qdrant local?** It provides realistic vector search behavior
+   without requiring a separately managed server for a portfolio demo.

@@ -41,9 +41,11 @@ src/
   triage.py            # pipeline + retry
   evaluate.py          # LLM evaluation/scoring
   baseline.py          # sklearn baseline (side-by-side, not in pipeline)
+  rag/                 # chunking, embedding providers, Qdrant, retrieval
 scripts/
   generate_large_dataset.py
   generate_kb.py                                # deterministic new KB/data generation
+  index_kb.py                                   # local Qdrant indexing CLI
 tests/                 # offline, no API calls
 reports/               # generated JSON reports (gitignored)
 ```
@@ -58,7 +60,9 @@ cp .env.example .env                     # set OPENAI_API_KEY=...
 set -a; source .env; set +a
 ```
 
-`OPENAI_API_KEY` is needed only for live LLM evaluation; tests and the sklearn baseline do not use it.
+`OPENAI_API_KEY` is needed only for live LLM evaluation or OpenAI embeddings;
+tests, the fake embedder, and the sklearn baseline do not use it. Optional local
+multilingual embeddings are isolated in `requirements-experiments.txt`.
 
 ## Run (end-to-end)
 
@@ -82,6 +86,9 @@ python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on
 
 # 5) Generate the new synthetic KB and retrieval datasets (creates files once)
 python scripts/generate_kb.py
+
+# 6) Index the KB locally without API calls
+python -m scripts.index_kb --provider fake
 ```
 
 `src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
