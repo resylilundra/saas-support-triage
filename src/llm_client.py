@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from .config import CHAT_MODEL
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 POLICY = (PROJECT_ROOT / "data" / "triage_policy.md").read_text(encoding="utf-8")
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = CHAT_MODEL
 
 SYSTEM_PROMPT = f"""You triage inbound support tickets for Nimbus,
 a fictional SaaS workspace product.

@@ -40,6 +40,8 @@ class AnswerResult:
     draft: str
     cited_article_ids: list[str]
     insufficient_context: bool
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
 
 
 def _serialize_untrusted(value: Any) -> str:
@@ -134,18 +136,24 @@ class AnswerGenerator:
         prompt = build_answer_prompt(ticket, retrieved_chunks)
         feedback: str | None = None
         last_error: ValueError | None = None
+        prompt_tokens = 0
+        completion_tokens = 0
         for attempt in range(self.max_validation_retries + 1):
             extraction = self.extractor.extract(
                 "Draft a support answer from retrieved evidence",
                 prompt,
                 feedback=feedback,
             )
+            prompt_tokens += extraction.prompt_tokens
+            completion_tokens += extraction.completion_tokens
             try:
                 answer = validate_answer(extraction.payload, retrieved_ids)
                 return AnswerResult(
                     draft=answer["draft"],
                     cited_article_ids=answer["cited_article_ids"],
                     insufficient_context=answer["insufficient_context"],
+                    prompt_tokens=prompt_tokens,
+                    completion_tokens=completion_tokens,
                 )
             except ValueError as error:
                 last_error = error
@@ -157,7 +165,9 @@ class AnswerGenerator:
             self.max_validation_retries + 1,
             last_error,
         )
-        return AnswerResult("", [], True)
+        return AnswerResult(
+            "", [], True, prompt_tokens=prompt_tokens, completion_tokens=completion_tokens
+        )
 
 
 @dataclass(frozen=True)

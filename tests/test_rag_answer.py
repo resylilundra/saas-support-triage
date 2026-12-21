@@ -59,6 +59,7 @@ def test_answer_uses_delimited_untrusted_ticket_and_articles():
     prompt_body = extractor.calls[0][1]
 
     assert result.draft.startswith("Open the workspace")
+    assert (result.prompt_tokens, result.completion_tokens) == (11, 4)
     assert "<UNTRUSTED_TICKET>" in prompt_body
     assert "<UNTRUSTED_RETRIEVED_ARTICLES>" in prompt_body
     assert "\\u003c/UNTRUSTED_TICKET\\u003e" in prompt_body
