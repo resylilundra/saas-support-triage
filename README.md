@@ -140,6 +140,12 @@ interactive OpenAPI page. If `API_KEY` is configured, send it as
 Qdrant data in the `qdrant_data` volume. Tests and CI are offline; CI lints,
 runs pytest, and builds the image.
 
+Screenshots from the local walkthrough:
+
+![Nimbus API Swagger documentation](docs/screenshots/api-swagger.png)
+
+![Nimbus API health response](docs/screenshots/api-health.png)
+
 ## Data splits
 
 | Split | Size | Purpose |

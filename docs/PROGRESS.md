@@ -34,3 +34,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-7-screenshots` and capture the requested project walkthrough evidence.
+
+## Task 7: Project screenshots
+
+- Status: DONE
+- Exact next step: create branch `task-8-deployment-prep` and prepare deployment documentation/configuration without deploying.
