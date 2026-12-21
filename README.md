@@ -25,6 +25,10 @@ Label/taxonomy rules live in `data/triage_policy.md`; schema in `data/schema.jso
 ```text
 data/
   triage_policy.md, schema.json
+  kb/                                           # 32 synthetic articles, 8 topics x 4 languages
+  kb_eval_dev.jsonl                             # 60 retrieval queries, 15/lang
+  kb_eval_holdout.jsonl                         # 24 frozen retrieval queries, 6/lang
+  hard_tickets.jsonl                            # 40 messy synthetic tickets; labels unreviewed
   tickets.jsonl / gold_labels.jsonl             # dev: 40 (10/lang), used for tuning
   holdout_tickets.jsonl / holdout_labels.jsonl  # holdout: 16 (4/lang), frozen
   train_tickets.jsonl / train_labels.jsonl      # train: 360, synthetic/balanced
@@ -38,6 +42,7 @@ src/
   baseline.py          # sklearn baseline (side-by-side, not in pipeline)
 scripts/
   generate_large_dataset.py
+  generate_kb.py                                # deterministic new KB/data generation
 tests/                 # offline, no API calls
 reports/               # generated JSON reports (gitignored)
 ```
@@ -73,6 +78,9 @@ python -m src.evaluate --split test           # -> reports/test_report.json (80 
 python -m src.baseline                        # train->test, -> reports/baseline_test_report.json
 python -m src.baseline --train-split dev --test-split holdout  # illustrative small-data compare
 python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on test split
+
+# 5) Generate the new synthetic KB and retrieval datasets (creates files once)
+python scripts/generate_kb.py
 ```
 
 `src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
@@ -85,8 +93,17 @@ python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on
 | `holdout` | 16 (4/lang) | Written after prompt freeze; untouched generalization check |
 | `train` | 360 (90/lang) | Synthetic, balanced (18/class/lang) for sklearn baseline |
 | `test` | 80 (20/lang) | Synthetic, balanced (4/class/lang) for sklearn baseline |
+| `kb_eval_dev` | 60 (15/lang) | Synthetic KB retrieval development queries |
+| `kb_eval_holdout` | 24 (6/lang) | Frozen synthetic KB retrieval evaluation queries |
+| `hard_tickets` | 40 (10/lang) | Messy synthetic cases; labels are author-unreviewed |
 
 `train`/`test` are template-generated from the clarified policy with escalation labels verified against `src/escalation.py`. They are disjoint from dev/holdout and from each other, and use disjoint template texts (no exact/normalized template leakage) to avoid inflating baseline scores. Regenerate with `python scripts/generate_large_dataset.py`. **Do not tune on `holdout` or `test`;** if you change the system after seeing them, treat that split as burned and create a fresh one.
+
+The KB articles and retrieval queries are synthetic and generated offline by
+`scripts/generate_kb.py`. The `kb_eval_holdout` file is hash-locked in
+`data/SPLITS.lock`; do not regenerate or tune on it. Hard-ticket labels are
+author-unreviewed and must be reviewed by hand before reporting results. The
+generator refuses to overwrite an existing file if its contents differ.
 
 ## Results (from generated reports, `gpt-4o-mini`)
 
