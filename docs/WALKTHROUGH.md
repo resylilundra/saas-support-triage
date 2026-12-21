@@ -464,11 +464,38 @@
 
 ## Task 9: Optional extension
 
+**What was built**
+
+- Added an isolated CPU-only fine-tuning workflow under `experiments/`, with a
+  pinned optional dependency file and dedicated README.
+- Training positives are limited to same-language `kb_eval_dev` queries and
+  confidently mapped examples from the classification `train` split.
+- Added topic-balanced contrastive batches to reduce false in-batch negatives,
+  off-the-shelf versus fine-tuned Recall@k/MRR comparison, and a final holdout
+  command protected by the existing one-run RAG holdout marker.
+- Added tests for the allowed-data pair construction and topic-balanced batch
+  behavior.
+
 **Status**
 
-- Deferred. The optional task's specific deliverable and acceptance criteria
-  were not present in the active task context, so no unrelated functionality
-  was added.
+- One-epoch CPU training completed in 135.55 seconds; it used 229 of 306
+  constructed pairs (60 dev and 246 train pairs were available).
+- The frozen retrieval holdout was evaluated once at the end using the saved
+  checkpoint. No tuning followed that result.
+- Results and caveats are recorded in `experiments/README.md`.
+
+**Files changed**
+
+- `experiments/finetune_embeddings.py`
+- `experiments/requirements-experiments.txt`
+- `experiments/README.md`
+- `experiments/__init__.py`
+- `tests/test_embedding_finetune_experiment.py`
+- `.github/workflows/ci.yml`
+- `.gitignore`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
 
 ## Task 10: Runbook and interview preparation
 
@@ -497,5 +524,6 @@
    workflow steps.
 2. **Why state that the remote clone may not include local commits?** No push
    was requested, so a GitHub clone necessarily reflects only published refs.
-3. **Why defer the optional extension?** A meaningful implementation requires
-   a clear scope and measurable acceptance criteria rather than speculation.
+3. **Why keep this experiment out of the core dependency set?** Model training
+   adds heavyweight packages and is not required for the application or its
+   offline tests.
