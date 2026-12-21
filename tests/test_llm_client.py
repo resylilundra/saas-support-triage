@@ -60,6 +60,22 @@ def test_extractor_sends_prompt_and_returns_usage(monkeypatch):
     assert "Notifications en double" in messages[1]["content"]
 
 
+def test_extractor_accepts_an_injected_system_prompt(monkeypatch):
+    completions = FakeCompletions(payload=json.dumps(VALID_FIELDS))
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    extractor = llm_client.LLMExtractor(
+        system_prompt="Use a task-specific response contract.",
+        client_factory=make_client_factory(completions),
+    )
+
+    extractor.extract("s", "b")
+
+    assert (
+        completions.request["messages"][0]["content"]
+        == "Use a task-specific response contract."
+    )
+
+
 def test_extractor_includes_validation_feedback(monkeypatch):
     completions = FakeCompletions(payload=json.dumps(VALID_FIELDS))
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")

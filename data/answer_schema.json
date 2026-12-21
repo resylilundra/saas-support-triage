@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GroundedSupportAnswer",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["draft", "cited_article_ids", "insufficient_context"],
+  "properties": {
+    "draft": {"type": "string"},
+    "cited_article_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"type": "string", "minLength": 1}
+    },
+    "insufficient_context": {"type": "boolean"}
+  }
+}

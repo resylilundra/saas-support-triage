@@ -166,3 +166,60 @@
    while exercising the same indexing and search path.
 3. **Why keep Qdrant local?** It provides realistic vector search behavior
    without requiring a separately managed server for a portfolio demo.
+
+## Task 3: Grounded answer drafting
+
+**What was built**
+
+- Added a strict answer schema and a grounded answer generator using the
+  existing injectable extraction interface and bounded validation retries.
+- Added a programmatic citation check and a fail-closed result that returns an
+  empty draft with `insufficient_context=true` after persistent failure.
+- Added an escalation-first answer pipeline. Escalated tickets return routing
+  data without calling extraction, retrieval, or answer generation.
+- Delimited ticket and retrieval data in the prompt, escaped delimiter
+  characters inside serialized data, and instructed the model not to follow
+  instructions found in either source.
+
+**Files changed**
+
+- `data/answer_schema.json`
+- `src/llm_client.py`
+- `src/rag/answer.py`
+- `tests/test_llm_client.py`
+- `tests/test_rag_answer.py`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Key design decisions**
+
+- Escalation detection runs before any model or retriever call. This keeps the
+  routing invariant independent from both classification and answer quality,
+  and intentionally omits an LLM-generated triage object on the incident path.
+- Citations are validated against the set of retrieved article IDs in ordinary
+  Python after JSON Schema validation. This is a deterministic constraint that
+  does not depend on the model's claim that a citation is valid.
+- Ticket and passage objects are JSON-serialized inside explicit untrusted
+  sections, with angle brackets escaped so their contents cannot create a
+  literal closing delimiter.
+
+**Trade-offs and known limitations**
+
+- A fail-closed answer leaves the response empty and requires a human or
+  separate fallback workflow; it does not invent generic troubleshooting text.
+- The model can still produce inaccurate prose despite valid citations; the
+  citation subset check proves membership, not entailment.
+- The pipeline has not yet been exposed through an API; that work is in Task 5.
+
+**Likely interview questions**
+
+1. **Why check citations in code instead of trusting the model?** Membership
+   is easy to verify exactly, so invalid references can be rejected without a
+   second probabilistic judgment.
+2. **Why bypass all LLM calls for escalated tickets?** It avoids exposing
+   incident content to answer generation and prevents an automated draft from
+   distracting from human response.
+3. **What does delimiter escaping accomplish?** It prevents ticket/article
+   strings from inserting the exact prompt boundary tokens, while the system
+   prompt still treats all enclosed text as untrusted.
