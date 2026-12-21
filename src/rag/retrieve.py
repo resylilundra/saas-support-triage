@@ -62,7 +62,10 @@ class Retriever:
         embedded = self.embedder.embed_texts([query])
         hits = self.store.search(
             embedded.vectors[0],
-            limit=top_k,
+            # Multiple chunks from one article can occupy the nearest ranks.
+            # Over-fetch before article-level deduplication so callers receive
+            # the requested number of unique articles when the store has them.
+            limit=top_k * 8,
             language=language,
         )
         results = []
@@ -84,6 +87,8 @@ class Retriever:
                     score=hit.score,
                 )
             )
+            if len(results) == top_k:
+                break
         return RetrievalResult(
             chunks=results,
             embedding_tokens=embedded.tokens,

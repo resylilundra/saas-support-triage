@@ -169,6 +169,31 @@ def test_qdrant_retriever_filters_language_and_deduplicates_articles(tmp_path):
     assert result.embedding_cost_usd == 0
 
 
+def test_retriever_overfetches_chunks_to_return_unique_articles():
+    embedder = FakeEmbedder(vector_size=16)
+    store = QdrantVectorStore(vector_size=embedder.vector_size, location=":memory:")
+    retriever = Retriever(embedder, store)
+    chunks = []
+    for index in range(3):
+        chunks.extend(
+            chunk_fixed_size(
+                article(
+                    article_id=f"kb-example-{index}",
+                    language="en",
+                    body=(f"Troubleshooting account issue {index}. " * 12),
+                ),
+                size=35,
+                overlap=5,
+            )
+        )
+    retriever.index(chunks)
+
+    result = retriever.retrieve("account troubleshooting", top_k=3)
+
+    assert len(result.chunks) == 3
+    assert len({chunk.article_id for chunk in result.chunks}) == 3
+
+
 def test_qdrant_accepts_an_on_disk_path(tmp_path):
     store = QdrantVectorStore(
         vector_size=8,
