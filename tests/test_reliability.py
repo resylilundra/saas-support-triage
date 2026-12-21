@@ -6,6 +6,7 @@ from src.batch import run_batch
 from src.factories import make_embedder
 from src.llm_client import Extraction
 from src.reliability import CachedFallbackExtractor, ResponseCache
+from src.triage import TriagePipeline
 
 
 class FakeExtractor:
@@ -83,3 +84,29 @@ def test_embedding_factory_swaps_to_fake_provider():
     assert make_embedder("fake").model_name == "fake-sha256"
     with pytest.raises(ValueError, match="EMBEDDING_PROVIDER"):
         make_embedder("unknown")
+
+
+def test_schema_feedback_advances_to_fallback_model(tmp_path):
+    primary = FakeExtractor(Extraction('{"not": "triage"}', 1, 1))
+    fallback = FakeExtractor(
+        Extraction(
+            '{"language":"en","issue_type":"bug","priority":"normal",'
+            '"product_area":"api","summary":"API error."}',
+            1,
+            1,
+        )
+    )
+    pipeline = TriagePipeline(
+        CachedFallbackExtractor(
+            [("primary", primary), ("fallback", fallback)],
+            cache=ResponseCache(tmp_path / "cache.sqlite3"),
+            max_attempts_per_model=1,
+        ),
+        max_validation_retries=1,
+    )
+
+    result = pipeline.triage({"id": "schema-fallback", "subject": "API", "body": "Error"})
+
+    assert result.issue_type == "bug"
+    assert primary.calls == 1
+    assert fallback.calls == 1

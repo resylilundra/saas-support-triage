@@ -17,6 +17,7 @@ from .llm_client import Extraction, Extractor, LLMExtractor
 
 LOGGER = logging.getLogger(__name__)
 PROMPT_VERSION = "1"
+SCHEMA_VERSION = "1"
 
 
 class ResponseCache:
@@ -33,7 +34,14 @@ class ResponseCache:
     @staticmethod
     def key(*, model: str, subject: str, body: str, feedback: str | None) -> str:
         value = json.dumps(
-            {"model": model, "subject": subject, "body": body, "feedback": feedback, "prompt_version": PROMPT_VERSION},
+            {
+                "model": model,
+                "subject": subject,
+                "body": body,
+                "feedback": feedback,
+                "prompt_version": PROMPT_VERSION,
+                "schema_version": SCHEMA_VERSION,
+            },
             sort_keys=True,
             ensure_ascii=False,
         )
@@ -82,7 +90,11 @@ class CachedFallbackExtractor:
     def extract(self, subject: str, body: str, *, feedback: str | None = None) -> Extraction:
         started = time.monotonic()
         last_error: Exception | None = None
-        for model_index, (model, extractor) in enumerate(self.extractors):
+        # A validation correction means the previous model produced an invalid
+        # structured response. Advance to the next configured model if one is
+        # available instead of repeatedly paying for the same bad contract.
+        first_model = 1 if feedback and len(self.extractors) > 1 else 0
+        for model_index, (model, extractor) in enumerate(self.extractors[first_model:], first_model):
             key = self.cache.key(model=model, subject=subject, body=body, feedback=feedback)
             cached = self.cache.get(key)
             if cached:
