@@ -152,6 +152,21 @@ For clone/setup commands and local operating steps, see
 [docs/RUNBOOK.md](docs/RUNBOOK.md); interview notes are in
 [docs/INTERVIEW.md](docs/INTERVIEW.md).
 
+## Optional embedding experiment
+
+The CPU fine-tuning experiment uses only `kb_eval_dev` and the classification
+`train` split. It is isolated under `experiments/` and clearly reports that
+development metrics are in-sample. Follow its README and one-time holdout
+instructions before running:
+
+```bash
+python -m pip install -r experiments/requirements-experiments.txt
+python -m experiments.finetune_embeddings
+```
+
+See [experiments/README.md](experiments/README.md) for limitations and the
+separate final holdout command.
+
 ## Data splits
 
 | Split | Size | Purpose |

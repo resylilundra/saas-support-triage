@@ -47,11 +47,10 @@
 
 ## Task 9: Optional extension
 
-- Status: DEFERRED (optional; no specific deliverable was available in the active task context)
-- Reason: no additional behavior was invented without a defined acceptance criterion.
-- Exact next step: complete Task 10 documentation and handoff.
+- Status: DONE
+- AUTHOR ACTION completed: one CPU fine-tuning run and one final retrieval holdout comparison; no tuning followed the holdout.
 
 ## Task 10: Runbook and interview preparation
 
 - Status: DONE
-- Exact next step: review this branch's final validation and local-only status; do not push or deploy.
+- Exact next step: obtain the complete Part B specification before creating the sibling repository; do not push or deploy.
