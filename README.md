@@ -146,6 +146,9 @@ Screenshots from the local walkthrough:
 
 ![Nimbus API health response](docs/screenshots/api-health.png)
 
+Deployment assumptions and preflight checks are documented in
+[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). No deployment is configured.
+
 ## Data splits
 
 | Split | Size | Purpose |
