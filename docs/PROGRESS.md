@@ -33,7 +33,7 @@
 ## Task 6: Reliability and input hardening
 
 - Status: DONE
-- Exact next step: create branch `task-7-screenshots` and capture the requested project walkthrough evidence.
+- Exact next step: create branch `task-7-screenshot-triage` and add vision extraction plus synthetic screenshot evaluation.
 
 ## Task 7: Project screenshots
 
