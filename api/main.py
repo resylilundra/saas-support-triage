@@ -1,0 +1,170 @@
+"""FastAPI endpoints for deterministic triage and grounded answers."""
+
+from __future__ import annotations
+
+import hmac
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from src import config
+from src.llm_client import LLMExtractor
+from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
+from src.rag.embed import FakeEmbedder, LocalMultilingualEmbedder, OpenAIEmbedder
+from src.rag.retrieve import Retriever
+from src.rag.store import QdrantVectorStore
+from src.triage import TriagePipeline
+
+
+class TicketRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str = Field(min_length=1, max_length=128)
+    subject: str = Field(min_length=1, max_length=1000)
+    body: str = Field(max_length=12000)
+
+
+class TriageResponse(BaseModel):
+    id: str
+    language: str
+    issue_type: str
+    priority: str
+    product_area: str
+    summary: str
+    escalation_required: bool
+    escalation_rule: str | None
+    escalation_evidence: str | None
+    send_to_oncall: bool
+    prompt_tokens: int
+    completion_tokens: int
+
+
+class AnswerResponse(BaseModel):
+    id: str
+    escalation_required: bool
+    escalation_rule: str | None
+    escalation_evidence: str | None
+    send_to_oncall: bool
+    triage: TriageResponse | None
+    draft: str | None
+    cited_article_ids: list[str]
+    insufficient_context: bool
+    embedding_tokens: int
+    embedding_cost_usd: float
+
+
+def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]:
+    triage_pipeline = TriagePipeline(LLMExtractor(model=config.CHAT_MODEL))
+    if config.EMBEDDING_PROVIDER == "openai":
+        embedder = OpenAIEmbedder()
+    elif config.EMBEDDING_PROVIDER == "local":
+        embedder = LocalMultilingualEmbedder()
+    elif config.EMBEDDING_PROVIDER == "fake":
+        embedder = FakeEmbedder()
+    else:
+        raise ValueError(
+            "EMBEDDING_PROVIDER must be one of: fake, openai, local."
+        )
+    store = QdrantVectorStore(
+        vector_size=embedder.vector_size,
+        location=config.QDRANT_PATH,
+        collection_name=config.QDRANT_COLLECTION,
+    )
+    return triage_pipeline, Retriever(embedder, store), AnswerGenerator()
+
+
+def create_app(
+    *,
+    triage_pipeline: TriagePipeline | None = None,
+    retriever: Retriever | None = None,
+    answerer: AnswerGenerator | None = None,
+    api_key: str | None = None,
+    max_request_bytes: int = config.MAX_REQUEST_BYTES,
+) -> FastAPI:
+    """Create an API with injectable pipeline components for offline tests."""
+    if max_request_bytes < 1:
+        raise ValueError("max_request_bytes must be positive.")
+    if triage_pipeline is None or retriever is None or answerer is None:
+        defaults = _default_dependencies()
+        triage_pipeline = triage_pipeline or defaults[0]
+        retriever = retriever or defaults[1]
+        answerer = answerer or defaults[2]
+
+    app = FastAPI(title="Nimbus Support Triage API", version="1.0.0")
+    app.state.triage_pipeline = triage_pipeline
+    app.state.retriever = retriever
+    app.state.answerer = answerer
+    required_api_key = config.API_KEY if api_key is None else api_key
+
+    @app.middleware("http")
+    async def enforce_request_controls(request: Request, call_next: Any) -> Any:
+        content_length = request.headers.get("content-length")
+        if content_length and int(content_length) > max_request_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Request body exceeds the configured size limit."},
+            )
+        body = await request.body()
+        if len(body) > max_request_bytes:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Request body exceeds the configured size limit."},
+            )
+        if request.url.path != "/health" and required_api_key:
+            provided = request.headers.get("X-API-Key", "")
+            if not hmac.compare_digest(provided, required_api_key):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "A valid X-API-Key header is required."},
+                )
+        return await call_next(request)
+
+    @app.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.post("/triage", response_model=TriageResponse)
+    def triage(ticket: TicketRequest, request: Request) -> dict[str, Any]:
+        try:
+            result = request.app.state.triage_pipeline.triage(
+                ticket.model_dump()
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Triage extraction failed: {error}",
+            ) from error
+        except RuntimeError as error:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Triage service unavailable: {error}",
+            ) from error
+        return result.as_dict()
+
+    @app.post("/answer", response_model=AnswerResponse)
+    def answer(ticket: TicketRequest, request: Request) -> dict[str, Any]:
+        try:
+            result: TriageAnswerResult = triage_and_answer(
+                ticket.model_dump(),
+                triage_pipeline=request.app.state.triage_pipeline,
+                retriever=request.app.state.retriever,
+                answerer=request.app.state.answerer,
+            )
+        except ValueError as error:
+            raise HTTPException(
+                status_code=502,
+                detail=f"Answer generation failed: {error}",
+            ) from error
+        except RuntimeError as error:
+            raise HTTPException(
+                status_code=503,
+                detail=f"Answer service unavailable: {error}",
+            ) from error
+        return result.as_dict()
+
+    return app
+
+
+app = create_app()

@@ -1,0 +1,14 @@
+services:
+  api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      QDRANT_PATH: /app/storage/qdrant
+    ports:
+      - "8000:8000"
+    volumes:
+      - qdrant_data:/app/storage
+
+volumes:
+  qdrant_data:

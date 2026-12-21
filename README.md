@@ -108,6 +108,36 @@ python -m scripts.judge_agreement --input data/judge_sample.csv
 
 `src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
 
+## API and container
+
+The FastAPI app exposes `GET /health`, `POST /triage`, and `POST /answer`.
+Requests require `id`, `subject`, and `body`; unknown fields are rejected.
+`API_KEY` optionally protects both POST routes with an `X-API-Key` header,
+and `MAX_REQUEST_BYTES` limits request bodies. The default triage and answer
+providers use OpenAI, so set `OPENAI_API_KEY` before calling those routes.
+
+Build the local vector index before using `/answer`, with the same embedding
+provider and dimensions configured for the API:
+
+```bash
+python -m scripts.index_kb --provider fake
+uvicorn api.main:app --host 127.0.0.1 --port 8000
+```
+
+For Docker Compose, first create `.env` from `.env.example`, then index into
+the persistent Compose volume and start the API:
+
+```bash
+docker compose run --rm api python -m scripts.index_kb --provider fake
+docker compose up --build
+```
+
+The API is available at `http://localhost:8000`; `/docs` provides the
+interactive OpenAPI page. If `API_KEY` is configured, send it as
+`X-API-Key`. The container runs as a non-root user and persists its local
+Qdrant data in the `qdrant_data` volume. Tests and CI are offline; CI lints,
+runs pytest, and builds the image.
+
 ## Data splits
 
 | Split | Size | Purpose |

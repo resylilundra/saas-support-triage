@@ -24,3 +24,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-5-api-docker-ci` and implement the FastAPI endpoints, container setup, and offline CI.
+
+## Task 5: API, Docker, and CI
+
+- Status: DONE
+- Exact next step: create branch `task-6-hardening` and implement the requested reliability and security hardening.

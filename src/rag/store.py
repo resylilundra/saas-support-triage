@@ -55,7 +55,12 @@ class QdrantVectorStore:
         self.vector_size = vector_size
         self.collection_name = collection_name
         self._models = models
-        self._client = client or QdrantClient(location=location)
+        if client is not None:
+            self._client = client
+        elif location == ":memory:":
+            self._client = QdrantClient(location=location)
+        else:
+            self._client = QdrantClient(path=location)
         if not self._client.collection_exists(collection_name):
             self._client.create_collection(
                 collection_name=collection_name,

@@ -56,7 +56,6 @@ def test_run_baseline_reports_metrics_and_comparison(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
     dev_tickets = load_jsonl(baseline.get_paths("dev")[0])
-    dev_labels = load_jsonl(baseline.get_paths("dev")[1])
     holdout_tickets = load_jsonl(baseline.get_paths("holdout")[0])
     holdout_labels = load_jsonl(baseline.get_paths("holdout")[1])
     gold = {label["id"]: label for label in holdout_labels}
