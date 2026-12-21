@@ -1,5 +1,6 @@
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from src.llm_client import Extraction
@@ -170,6 +171,41 @@ def test_request_size_limit_returns_413():
 
     assert response.status_code == 413
     assert response.json()["detail"] == "Request body exceeds the configured size limit."
+
+
+def test_invalid_content_length_returns_400():
+    client, _ = build_client()
+
+    response = client.post(
+        "/triage",
+        content=b"{}",
+        headers={"content-type": "application/json", "content-length": "invalid"},
+    )
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == "Content-Length must be a non-negative integer."
+
+
+def test_falsey_injected_pipeline_is_not_replaced(monkeypatch):
+    class FalseyPipeline:
+        def __bool__(self):
+            return False
+
+    pipeline = FalseyPipeline()
+    monkeypatch.setattr(
+        "api.main._default_dependencies",
+        lambda: pytest.fail("Default dependencies should not be constructed."),
+    )
+
+    from api.main import create_app
+
+    app = create_app(
+        triage_pipeline=pipeline,
+        retriever=FakeRetriever(),
+        answerer=AnswerGenerator(FakeAnswerExtractor()),
+    )
+
+    assert app.state.triage_pipeline is pipeline
 
 
 def test_validation_error_is_clear():

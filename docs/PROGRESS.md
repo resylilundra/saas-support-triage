@@ -29,3 +29,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-6-hardening` and implement the requested reliability and security hardening.
+
+## Task 6: Reliability and input hardening
+
+- Status: DONE
+- Exact next step: create branch `task-7-screenshots` and capture the requested project walkthrough evidence.

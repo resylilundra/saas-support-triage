@@ -352,3 +352,55 @@
 3. **What does the request-size limit protect against?** It bounds application
    request payload size; a production deployment should also enforce limits at
    its reverse proxy or gateway.
+
+## Task 6: Reliability and input hardening
+
+**What was built**
+
+- Made API request-length parsing reject malformed values explicitly and used
+  byte-based constant-time API-key comparison.
+- Preserved explicitly injected API components even if a component is falsey,
+  rather than silently replacing it with a default.
+- Added constructor validation for negative triage retry counts and explicit
+  validation for empty or structurally incomplete model responses.
+- Added offline tests for those input and dependency-injection edge cases.
+
+**Files changed**
+
+- `api/main.py`
+- `src/llm_client.py`
+- `src/triage.py`
+- `tests/test_api.py`
+- `tests/test_llm_client.py`
+- `tests/test_triage.py`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Key design decisions**
+
+- Invalid HTTP framing metadata is rejected as a client error instead of
+  surfacing as an internal exception.
+- Model-response shape errors are raised as explicit `ValueError`s and flow
+  through the existing API error response instead of triggering an indexing
+  or attribute error.
+- Validation logic stays narrow and deterministic; this does not add provider
+  retries or conceal upstream errors.
+
+**Trade-offs and known limitations**
+
+- The application checks request body size after reading it into memory. A
+  production proxy or ASGI server should enforce streaming limits as well.
+- The optional API key is not a full identity or rate-limiting system.
+- No live provider calls were made; tests use injected offline clients.
+
+**Likely interview questions**
+
+1. **Why validate retry counts at construction?** It prevents invalid
+   configurations from reaching an unreachable assertion during a request.
+2. **Why validate the model response shape before indexing it?** Provider
+   responses are external input, so incomplete data should produce a clear,
+   controlled error rather than an accidental `IndexError`.
+3. **Why mention a reverse-proxy limit if the app has one?** The current
+   middleware bounds downstream processing but reads the body first; a
+   streaming upstream cap also protects process memory.
