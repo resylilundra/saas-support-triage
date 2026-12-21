@@ -148,6 +148,9 @@ Screenshots from the local walkthrough:
 
 Deployment assumptions and preflight checks are documented in
 [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). No deployment is configured.
+For clone/setup commands and local operating steps, see
+[docs/RUNBOOK.md](docs/RUNBOOK.md); interview notes are in
+[docs/INTERVIEW.md](docs/INTERVIEW.md).
 
 ## Data splits
 
