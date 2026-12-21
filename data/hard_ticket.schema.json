@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SyntheticHardTicketRecord",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["_metadata"],
+      "properties": {
+        "_metadata": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["synthetic", "labels_reviewed", "notice"],
+          "properties": {
+            "synthetic": {"const": true},
+            "labels_reviewed": {"const": false},
+            "notice": {"type": "string", "minLength": 20}
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ticket", "gold_label"],
+      "properties": {
+        "ticket": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "from", "created_at", "subject", "body"],
+          "properties": {
+            "id": {"type": "string"},
+            "from": {"type": "string"},
+            "created_at": {"type": "string", "format": "date-time"},
+            "subject": {"type": "string"},
+            "body": {"type": "string"}
+          }
+        },
+        "gold_label": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "language",
+            "issue_type",
+            "priority",
+            "product_area",
+            "escalation_required",
+            "escalation_rule"
+          ],
+          "properties": {
+            "id": {"type": "string"},
+            "language": {"type": "string", "enum": ["en", "de", "fr", "es"]},
+            "issue_type": {
+              "type": "string",
+              "enum": ["login", "billing", "bug", "feature_request", "other"]
+            },
+            "priority": {"type": "string", "enum": ["urgent", "normal", "low"]},
+            "product_area": {
+              "type": "string",
+              "enum": [
+                "authentication",
+                "billing",
+                "notifications",
+                "integrations",
+                "mobile_app",
+                "web_app",
+                "api",
+                "admin_console",
+                "general"
+              ]
+            },
+            "escalation_required": {"type": "boolean"},
+            "escalation_rule": {
+              "type": ["string", "null"],
+              "enum": [
+                "service_wide_outage",
+                "data_exposure",
+                "credential_leak",
+                null
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
