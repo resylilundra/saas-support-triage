@@ -32,6 +32,8 @@ LOCAL_EMBEDDING_MODEL = os.getenv(
 LOCAL_EMBEDDING_VECTOR_SIZE = int(os.getenv("LOCAL_EMBEDDING_VECTOR_SIZE", "384"))
 QDRANT_PATH = os.getenv("QDRANT_PATH", str(PROJECT_ROOT / "storage" / "qdrant"))
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "nimbus_kb")
+API_KEY = os.getenv("API_KEY")
+MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "16384"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "600"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "100"))
 # Verify this rate against the provider's current pricing page before reporting cost.

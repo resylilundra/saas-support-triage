@@ -1,0 +1,183 @@
+import json
+
+from fastapi.testclient import TestClient
+
+from src.llm_client import Extraction
+from src.rag.answer import AnswerGenerator
+from src.rag.retrieve import RetrievalResult, RetrievedChunk
+from src.triage import TriagePipeline
+
+
+class FakeExtractor:
+    def extract(self, subject, body, *, feedback=None):
+        return Extraction(
+            json.dumps(
+                {
+                    "language": "en",
+                    "issue_type": "bug",
+                    "priority": "normal",
+                    "product_area": "integrations",
+                    "summary": "The connector stopped syncing.",
+                }
+            ),
+            4,
+            2,
+        )
+
+
+class FakeRetriever:
+    def __init__(self):
+        self.calls = []
+
+    def retrieve(self, query, *, top_k, language):
+        self.calls.append((query, top_k, language))
+        chunk = RetrievedChunk(
+            "f89e4da6-fc76-5c0b-aa89-5efde778cedf",
+            "kb-integrations-en",
+            "en",
+            "integrations",
+            0,
+            "Reconnect the calendar integration.",
+            0.9,
+        )
+        return RetrievalResult([chunk], 3, 0)
+
+
+class FakeAnswerExtractor:
+    def extract(self, subject, body, *, feedback=None):
+        return Extraction(
+            json.dumps(
+                {
+                    "draft": "Reconnect the calendar integration.",
+                    "cited_article_ids": ["kb-integrations-en"],
+                    "insufficient_context": False,
+                }
+            ),
+            7,
+            3,
+        )
+
+
+def build_client(*, api_key=None, max_request_bytes=16384):
+    from api.main import create_app
+
+    retriever = FakeRetriever()
+    app = create_app(
+        triage_pipeline=TriagePipeline(FakeExtractor()),
+        retriever=retriever,
+        answerer=AnswerGenerator(FakeAnswerExtractor()),
+        api_key=api_key,
+        max_request_bytes=max_request_bytes,
+    )
+    return TestClient(app), retriever
+
+
+def test_health_and_triage_endpoint():
+    client, _ = build_client()
+
+    assert client.get("/health").json() == {"status": "ok"}
+    response = client.post(
+        "/triage",
+        json={
+            "id": "ticket-api-1",
+            "subject": "Calendar sync stopped",
+            "body": "The connector no longer updates events.",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["id"] == "ticket-api-1"
+    assert result["issue_type"] == "bug"
+    assert result["escalation_required"] is False
+
+
+def test_answer_endpoint_returns_grounded_answer():
+    client, retriever = build_client()
+    response = client.post(
+        "/answer",
+        json={
+            "id": "ticket-api-2",
+            "subject": "Calendar sync stopped",
+            "body": "The connector no longer updates events.",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["draft"] == "Reconnect the calendar integration."
+    assert result["cited_article_ids"] == ["kb-integrations-en"]
+    assert retriever.calls == [
+        (
+            "Calendar sync stopped\nThe connector no longer updates events.",
+            5,
+            "en",
+        )
+    ]
+
+
+def test_escalation_endpoint_never_retrieves_or_drafts():
+    class ForbiddenRetriever:
+        def retrieve(self, *args, **kwargs):
+            raise AssertionError("Escalation must short circuit retrieval.")
+
+    class ForbiddenAnswerer:
+        def generate(self, *args, **kwargs):
+            raise AssertionError("Escalation must short circuit answer generation.")
+
+    from api.main import create_app
+
+    app = create_app(
+        triage_pipeline=TriagePipeline(FakeExtractor()),
+        retriever=ForbiddenRetriever(),
+        answerer=ForbiddenAnswerer(),
+    )
+    client = TestClient(app)
+    response = client.post(
+        "/answer",
+        json={
+            "id": "incident-api",
+            "subject": "Service down for everyone",
+            "body": "Our whole team cannot access Nimbus.",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["escalation_required"] is True
+    assert response.json()["draft"] is None
+
+
+def test_optional_api_key_and_unauthorized_request():
+    client, _ = build_client(api_key="secret-test-key")
+    ticket = {"id": "t", "subject": "Issue", "body": "Details"}
+
+    assert client.post("/triage", json=ticket).status_code == 401
+    response = client.post(
+        "/triage",
+        json=ticket,
+        headers={"X-API-Key": "secret-test-key"},
+    )
+    assert response.status_code == 200
+
+
+def test_request_size_limit_returns_413():
+    client, _ = build_client(max_request_bytes=100)
+
+    response = client.post(
+        "/triage",
+        json={"id": "too-large", "subject": "x" * 100, "body": "y" * 100},
+    )
+
+    assert response.status_code == 413
+    assert response.json()["detail"] == "Request body exceeds the configured size limit."
+
+
+def test_validation_error_is_clear():
+    client, _ = build_client()
+
+    response = client.post(
+        "/triage",
+        json={"id": "missing-fields"},
+    )
+
+    assert response.status_code == 422

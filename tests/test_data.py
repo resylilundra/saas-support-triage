@@ -160,14 +160,28 @@ def test_large_train_test_splits_exist_and_are_balanced_by_language(
     assert len(train_labels) == 360
     assert len(test_tickets) == 80
     assert len(test_labels) == 80
-    assert {t["id"] for t in train_tickets} == {l["id"] for l in train_labels}
-    assert {t["id"] for t in test_tickets} == {l["id"] for l in test_labels}
+    assert {t["id"] for t in train_tickets} == {
+        label["id"] for label in train_labels
+    }
+    assert {t["id"] for t in test_tickets} == {
+        label["id"] for label in test_labels
+    }
     assert not ({t["id"] for t in train_tickets} & {t["id"] for t in test_tickets})
     # expanded splits are separate from the original dev/holdout evaluation sets
     assert not ({t["id"] for t in train_tickets} & {t["id"] for t in tickets})
     assert not ({t["id"] for t in test_tickets} & {t["id"] for t in holdout_tickets})
-    assert Counter(l["language"] for l in train_labels) == {"en": 90, "de": 90, "fr": 90, "es": 90}
-    assert Counter(l["language"] for l in test_labels) == {"en": 20, "de": 20, "fr": 20, "es": 20}
+    assert Counter(label["language"] for label in train_labels) == {
+        "en": 90,
+        "de": 90,
+        "fr": 90,
+        "es": 90,
+    }
+    assert Counter(label["language"] for label in test_labels) == {
+        "en": 20,
+        "de": 20,
+        "fr": 20,
+        "es": 20,
+    }
 
 
 def test_large_split_labels_and_rules_are_consistent(train_tickets, train_labels, test_tickets, test_labels):

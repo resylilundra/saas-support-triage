@@ -293,3 +293,62 @@
 3. **Why lock holdout usage at runtime?** It makes repeated inspection
    intentional and visible, preventing accidental tuning while preserving an
    explicit override for controlled diagnostics.
+
+## Task 5: API, Docker, and CI
+
+**What was built**
+
+- Added typed FastAPI `GET /health`, `POST /triage`, and `POST /answer` routes
+  with dependency injection for offline tests.
+- Added optional API-key protection, a configurable request-size limit,
+  request/response validation, and explicit upstream-failure HTTP responses.
+- Added a non-root Python container, a Compose service with persistent local
+  Qdrant storage, and offline CI for Ruff, pytest, and image building.
+
+**Files changed**
+
+- `api/main.py`
+- `tests/test_api.py`
+- `src/config.py`
+- `src/rag/store.py`
+- `Dockerfile`
+- `docker-compose.yml`
+- `.dockerignore`
+- `.github/workflows/ci.yml`
+- `requirements.txt`
+- `.env.example`
+- `README.md`
+- `docs/PROGRESS.md`
+- `tests/test_rag_core.py`
+
+**Key design decisions**
+
+- `create_app` accepts injected triage, retrieval, and answer components, so
+  route tests do not require credentials, network access, or a vector database.
+- Routing and answer behavior reuse the existing application pipeline rather
+  than duplicating business logic in the HTTP layer.
+- The local vector index is built explicitly before serving answers. Compose
+  shares its persistent volume with the index command and API container.
+- CI validates lint and tests before building a container; it does not deploy.
+
+**Trade-offs and known limitations**
+
+- The optional API key is a simple shared-secret control, not a replacement
+  for production identity, authorization, TLS termination, or rate limiting.
+- The default application uses OpenAI for triage/answer generation, while the
+  default embedding provider is fake; configure and index with a matching
+  real embedding provider before relying on retrieval quality.
+- The container build was not locally verified because the Docker daemon was
+  unavailable; CI is configured to perform that build on GitHub Actions.
+
+**Likely interview questions**
+
+1. **Why inject dependencies into the app factory?** It isolates route
+   behavior for deterministic tests and supports swapping providers without
+   changing HTTP contracts.
+2. **Why require explicit indexing?** Index construction is a separate
+   operational step, and an explicit command avoids startup-time network,
+   cost, and latency surprises.
+3. **What does the request-size limit protect against?** It bounds application
+   request payload size; a production deployment should also enforce limits at
+   its reverse proxy or gateway.

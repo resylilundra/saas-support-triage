@@ -140,7 +140,7 @@ def test_local_embedder_loads_optional_model_only_on_first_use(monkeypatch):
     assert result.estimated_cost_usd == 0
 
 
-def test_qdrant_retriever_filters_language_and_deduplicates_articles():
+def test_qdrant_retriever_filters_language_and_deduplicates_articles(tmp_path):
     embedder = FakeEmbedder(vector_size=16)
     store = QdrantVectorStore(vector_size=embedder.vector_size, location=":memory:")
     retriever = Retriever(embedder, store)
@@ -167,3 +167,13 @@ def test_qdrant_retriever_filters_language_and_deduplicates_articles():
     assert all(item.text for item in result.chunks)
     assert result.embedding_tokens > 0
     assert result.embedding_cost_usd == 0
+
+
+def test_qdrant_accepts_an_on_disk_path(tmp_path):
+    store = QdrantVectorStore(
+        vector_size=8,
+        location=str(tmp_path / "vectors"),
+        collection_name="persisted",
+    )
+
+    store.close()

@@ -4,3 +4,7 @@ openai==3.74.1
 scikit-learn==1.10.0
 qdrant-client==1.15.1
 ruff==0.14.10
+fastapi==0.141.1
+uvicorn==0.52.4
+httpx==0.28.1
+pydantic==2.13.4
