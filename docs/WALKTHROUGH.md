@@ -74,6 +74,18 @@ The API intentionally does not accept arbitrary filesystem paths. A future API
 should accept bounded image uploads or object-store references rather than let
 remote callers request local files.
 
+## Task 8: Deployment preparation
+
+`render.yaml` and `docs/DEPLOY.md` prepare a single-instance Render deployment
+with a persistent disk for embedded Qdrant and the SQLite cache. Render was
+chosen because it can deploy the existing Docker image without adding a platform
+SDK or separate infrastructure code.
+
+The configuration deliberately has no deployed URL or secrets. Embedded Qdrant
+cannot be shared safely by multiple replicas, and the free tier is a portfolio
+demo option rather than a production claim. The API key, request-size cap, and
+external rate limit are required abuse controls before public sharing.
+
 ## Task 0: Hygiene and statistical rigor
 
 **What was built**

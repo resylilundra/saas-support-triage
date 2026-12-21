@@ -42,8 +42,8 @@
 
 ## Task 8: Deployment preparation
 
-- Status: DONE
-- Exact next step: determine whether the optional Task 9 has a specified deliverable; do not make a cloud deployment.
+- Status: IN PROGRESS
+- Exact next step: verify Render configuration and merge the deployment-preparation branch; do not deploy.
 
 ## Task 9: Optional extension
 
