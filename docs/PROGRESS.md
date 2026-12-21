@@ -39,3 +39,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-8-deployment-prep` and prepare deployment documentation/configuration without deploying.
+
+## Task 8: Deployment preparation
+
+- Status: DONE
+- Exact next step: review whether the optional experiment/evaluation task is feasible; do not make a cloud deployment.

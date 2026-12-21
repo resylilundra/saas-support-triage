@@ -427,3 +427,37 @@
 - Started the API locally and confirmed `GET /health` returned
   `{"status":"ok"}` before capturing the images.
 - Screenshots were checked for legibility and saved in the repository.
+
+## Task 8: Deployment preparation
+
+**What was prepared**
+
+- Added a deployment preflight guide covering secrets, gateway controls,
+  health checks, embedding/index consistency, persistence, and privacy review.
+- Added a container health check against the public `/health` endpoint.
+- Documented that local embedded Qdrant storage is single-replica only and
+  that the Compose file is for local demonstration, not production.
+
+**Files changed**
+
+- `Dockerfile`
+- `docs/DEPLOYMENT.md`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Validation and limits**
+
+- Deployment remains intentionally unperformed.
+- Docker is installed, but the Docker Linux engine was unavailable locally, so
+  image building could not be verified in this environment. CI is configured
+  to build the image.
+
+**Likely interview questions**
+
+1. **Why document a single-replica limit?** The current store uses embedded
+   local Qdrant files and is not designed for shared multi-process storage.
+2. **Why add a container health check?** Orchestrators can distinguish a
+   running process from an application that is not serving its health route.
+3. **Why keep deployment outside this task?** A production deployment needs
+   explicit platform, secrets, cost, privacy, and exposure approvals.
