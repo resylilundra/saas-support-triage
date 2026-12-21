@@ -3,7 +3,8 @@
 ## Task 0: Hygiene and statistical rigor
 
 - Status: DONE
-- AUTHOR ACTION completed: test evaluation results were provided and recorded in README.md.
+- AUTHOR ACTION: run a cost-guarded live test evaluation only when ready to burn
+  the frozen split; paste its JSON-derived result manually into the README.
 
 ## Task 1: Knowledge base and RAG evaluation data
 
@@ -35,15 +36,15 @@
 - Status: DONE
 - Exact next step: create branch `task-7-screenshot-triage` and add vision extraction plus synthetic screenshot evaluation.
 
-## Task 7: Project screenshots
+## Task 7: Screenshot triage
 
-- Status: IN PROGRESS
-- Exact next step: run the full offline suite for the screenshot-triage vision extractor, then commit and merge Task 7.
+- Status: DONE
+- Exact next step: continue with deployment preparation documentation only.
 
 ## Task 8: Deployment preparation
 
 - Status: IN PROGRESS
-- Exact next step: verify Render configuration and merge the deployment-preparation branch; do not deploy.
+- Exact next step: Task 10 final documentation verification; do not deploy.
 
 ## Task 9: Optional extension
 
@@ -52,5 +53,5 @@
 
 ## Task 10: Runbook and interview preparation
 
-- Status: DONE
-- Exact next step: obtain the complete Part B specification before creating the sibling repository; do not push or deploy.
+- Status: IN PROGRESS
+- Exact next step: run full checks and then begin Part B gaps; do not push or deploy.
