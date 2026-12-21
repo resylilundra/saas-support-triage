@@ -8,4 +8,9 @@
 ## Task 1: Knowledge base and RAG evaluation data
 
 - Status: DONE
-- Exact next step: create branch `task-2-rag-core` and implement chunking, embedding, vector storage, retrieval, and offline tests.
+- Exact next step: continue with Task 2 RAG implementation.
+
+## Task 2: RAG core
+
+- Status: DONE
+- Exact next step: create branch `task-3-grounded-answer` and add schema-validated grounded answers with escalation-first routing.

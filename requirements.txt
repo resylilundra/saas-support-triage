@@ -1,4 +1,6 @@
-pytest
-jsonschema
-openai
-scikit-learn
+pytest==8.4.2
+jsonschema==4.26.0
+openai==3.74.1
+scikit-learn==1.10.0
+qdrant-client==1.15.1
+ruff==0.14.10

@@ -1,0 +1,2 @@
+# Optional multilingual local embeddings; not installed by the core setup.
+sentence-transformers==5.1.0
