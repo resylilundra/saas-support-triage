@@ -404,3 +404,26 @@
 3. **Why mention a reverse-proxy limit if the app has one?** The current
    middleware bounds downstream processing but reads the body first; a
    streaming upstream cap also protects process memory.
+
+## Task 7: Project screenshots
+
+**What was captured**
+
+- Added a full-page screenshot of the Swagger UI showing the API's health,
+  triage, and answer endpoints.
+- Added a screenshot of the live local `/health` response.
+- Linked both images from the README for a quick visual walkthrough.
+
+**Files changed**
+
+- `docs/screenshots/api-swagger.png`
+- `docs/screenshots/api-health.png`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Validation**
+
+- Started the API locally and confirmed `GET /health` returned
+  `{"status":"ok"}` before capturing the images.
+- Screenshots were checked for legibility and saved in the repository.
