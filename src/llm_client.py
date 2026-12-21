@@ -49,6 +49,9 @@ class Extraction:
     payload: str
     prompt_tokens: int
     completion_tokens: int
+    model: str = ""
+    cache_hit: bool = False
+    fallback_used: bool = False
 
 
 class Extractor(Protocol):
@@ -140,4 +143,5 @@ class LLMExtractor:
             payload=payload,
             prompt_tokens=usage.prompt_tokens,
             completion_tokens=usage.completion_tokens,
+            model=self.model,
         )

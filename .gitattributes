@@ -1,0 +1,5 @@
+# Keep review diffs stable across Windows, WSL, and CI.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary

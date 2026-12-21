@@ -11,7 +11,8 @@ from typing import Any, Mapping, Sequence
 from jsonschema import ValidationError, validate
 
 from ..escalation import check_escalation, strip_quoted_history
-from ..llm_client import Extractor, LLMExtractor
+from ..llm_client import Extractor
+from ..reliability import default_extractor
 from ..triage import TriagePipeline
 from .retrieve import RetrievedChunk, Retriever
 
@@ -119,7 +120,7 @@ class AnswerGenerator:
     ) -> None:
         if max_validation_retries < 0:
             raise ValueError("max_validation_retries must be non-negative.")
-        self.extractor = extractor or LLMExtractor(system_prompt=ANSWER_SYSTEM_PROMPT)
+        self.extractor = extractor or default_extractor(system_prompt=ANSWER_SYSTEM_PROMPT)
         self.max_validation_retries = max_validation_retries
 
     def generate(

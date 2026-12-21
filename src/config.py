@@ -32,6 +32,13 @@ LOCAL_EMBEDDING_MODEL = os.getenv(
 LOCAL_EMBEDDING_VECTOR_SIZE = int(os.getenv("LOCAL_EMBEDDING_VECTOR_SIZE", "384"))
 QDRANT_PATH = os.getenv("QDRANT_PATH", str(PROJECT_ROOT / "storage" / "qdrant"))
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "nimbus_kb")
+CHAT_FALLBACK_MODELS = tuple(
+    value.strip() for value in os.getenv("CHAT_FALLBACK_MODELS", "").split(",") if value.strip()
+)
+LLM_CACHE_PATH = os.getenv("LLM_CACHE_PATH", str(PROJECT_ROOT / "storage" / "llm_cache.sqlite3"))
+LLM_MAX_ATTEMPTS_PER_MODEL = int(os.getenv("LLM_MAX_ATTEMPTS_PER_MODEL", "2"))
+LLM_TOTAL_TIME_BUDGET_SECONDS = float(os.getenv("LLM_TOTAL_TIME_BUDGET_SECONDS", "30"))
+BATCH_CONCURRENCY = int(os.getenv("BATCH_CONCURRENCY", "4"))
 API_KEY = os.getenv("API_KEY")
 MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "16384"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "600"))

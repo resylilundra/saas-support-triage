@@ -4,7 +4,8 @@ from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
 from .escalation import check_escalation
-from .llm_client import Extractor, LLMExtractor
+from .llm_client import Extractor
+from .reliability import default_extractor
 from .schema_validation import validate_extraction
 
 
@@ -38,7 +39,7 @@ class TriagePipeline:
     ) -> None:
         if max_validation_retries < 0:
             raise ValueError("max_validation_retries must be non-negative.")
-        self.extractor = extractor or LLMExtractor()
+        self.extractor = extractor or default_extractor()
         self.max_validation_retries = max_validation_retries
 
     def _extract_validated(

@@ -1,5 +1,50 @@
 # Walkthrough
 
+## Task 6 follow-up: reliability hardening
+
+### What was built
+
+`src/reliability.py` adds a SQLite response cache, bounded retry with jitter for
+transient provider failures, and ordered model fallback. `src/batch.py` provides
+an async semaphore-limited runner that preserves input order and isolates a
+single failed item. The default triage, answer, and judge extractors now use the
+configured model chain while injected test doubles continue to work unchanged.
+
+### Files changed
+
+`src/reliability.py`, `src/batch.py`, `src/llm_client.py`, `src/triage.py`,
+`src/rag/answer.py`, `src/rag/judge.py`, `src/config.py`, `.env.example`, and
+`tests/test_reliability.py`.
+
+### Design decisions
+
+The cache key includes the model, prompt version, ticket fields, and validation
+feedback, so a prompt or correction change cannot reuse an incompatible answer.
+Cache hits report zero tokens, which keeps cost accounting honest. Fallback is
+limited to transport-style failures; a malformed successful response remains a
+validation failure rather than silently changing model behavior.
+
+The batch runner is deliberately generic. It keeps concurrency and failure
+isolation testable without turning the synchronous API routes into background
+workers.
+
+### Trade-offs and limitations
+
+The cache is local SQLite and suitable for a single-process development setup,
+not distributed cache invalidation. Model attempts are bounded by both a per-
+model count and total elapsed time, but provider-side billing remains the source
+of truth.
+
+### Interview questions
+
+1. Why include validation feedback in a cache key? It changes the prompt and can
+   change a valid answer, so omitting it could replay the wrong response.
+2. Why not fall back after every error? A schema or contract error is usually a
+   programming or prompt problem; hiding it behind another model makes it harder
+   to diagnose.
+3. Why return per-item batch errors? One malformed ticket should not discard the
+   successfully processed tickets in the same request.
+
 ## Task 0: Hygiene and statistical rigor
 
 **What was built**

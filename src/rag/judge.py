@@ -9,7 +9,8 @@ from typing import Any, Mapping, Sequence
 
 from jsonschema import ValidationError, validate
 
-from ..llm_client import Extractor, LLMExtractor
+from ..llm_client import Extractor
+from ..reliability import default_extractor
 from .answer import _serialize_untrusted
 from .retrieve import RetrievedChunk
 
@@ -48,7 +49,7 @@ class GroundednessJudge:
     ) -> None:
         if max_validation_retries < 0:
             raise ValueError("max_validation_retries must be non-negative.")
-        self.extractor = extractor or LLMExtractor(system_prompt=JUDGE_SYSTEM_PROMPT)
+        self.extractor = extractor or default_extractor(system_prompt=JUDGE_SYSTEM_PROMPT)
         self.max_validation_retries = max_validation_retries
 
     def judge(
