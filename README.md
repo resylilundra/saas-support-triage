@@ -194,28 +194,17 @@ run once; repeating it requires `--allow-rerun` and marks it as burned. The
 judge-label CSV is created with blank human labels; only fill those labels
 after manually reviewing the examples.
 
-## Results (from generated reports, `gpt-4o-mini`)
+## Results
 
-| Field | Dev 40 (in-sample) | Holdout 16 (untouched) | Test 80 (synthetic, author-run) |
-|---|---:|---:|---:|
-| Language | 100.0% | 100.0% | 100.0% (80/80) |
-| Issue type | 97.5% (39/40) | 100.0% | 100.0% (80/80) |
-| Priority | 100.0% | 100.0% | 100.0% (80/80) |
-| Product area | 95.0% (38/40) | 100.0% | 90.0% (72/80) |
-| Escalation | 100.0% | 100.0% | 100.0% (80/80) |
-
-- **Dev mismatches:** t06 `issue_type bug!=login`, `product_area web_app!=authentication`; t40 `product_area general!=web_app`.
-- **Test mismatches (author-provided run):** product area was predicted as `general` instead of `web_app` for de-test-013, en-test-013, fr-test-013, de-test-015, es-test-015, fr-test-015, es-test-013, and en-test-015.
-- **Test 95% Wilson intervals (n=80):** language, issue type, priority, and escalation each 80/80, interval [0.9542, 1.0000]; product area 72/80, interval [0.8149, 0.9485].
-- **Test cost and latency (author-provided run):** estimated API cost $0.025765; 156,333 input tokens and 3,858 output tokens; mean latency 1,489.5 ms, p50 1,328.5 ms, maximum 8,991.3 ms.
-- **Cost/latency (approx., dev/holdout):** dev ~$0.0130 (78.6k in / 2.1k out tokens), holdout ~$0.0052.
-- **Interpretation:** deterministic escalation stayed 100% on this synthetic test set (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.
+RESULTS: to be pasted by the author from `reports/<file>` after an author-run
+evaluation. Do not treat synthetic-data measurements as production benchmarks.
 
 ## Scikit-learn baseline
 
-- **What:** `TfidfVectorizer(analyzer="char_wb", ngram_range=(1,2)) + LogisticRegression(max_iter=1000, class_weight="balanced", random_state=0)` predicting `issue_type` and `product_area`, evaluated side-by-side (accuracy, macro/weighted F1, per-class precision/recall, confusion matrix, inference time). **Not** wired into `src/triage.py` and no API cost.
-- **Current results (regenerated, disjoint train/test templates):** train 360 -> test 80 gives **issue_type 83.8% (67/80, macro F1 0.827)** and **product_area 76.2% (61/80, macro F1 0.725)** at ~0.2 ms/ticket. Dev 40 -> holdout 16 (small/imbalanced, illustrative): 43.8% on both targets (macro F1 ~0.31–0.35) vs LLM holdout 100%.
-- **Caveat:** train/test are synthetic and template-structured (now without template leakage), so scores do not represent real-ticket performance and labels are not human-reviewed. The dev/holdout comparison is limited by data size/coverage. A strong “LLM vs supervised” claim needs a few hundred real, reviewed tickets and a fresh untouched test set.
+`TfidfVectorizer(analyzer="char_wb", ngram_range=(1,2)) + LogisticRegression`
+predicts `issue_type` and `product_area` for comparison only; it is not in the
+triage pipeline. RESULTS: to be pasted by the author from
+`reports/baseline_test_report.json`.
 
 ## Design decisions & limitations
 
