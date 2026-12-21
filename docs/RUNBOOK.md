@@ -76,4 +76,4 @@ logs or issue reports.
   publication.
 
 For container release preparation and known deployment limits, see
-[DEPLOYMENT.md](DEPLOYMENT.md).
+[DEPLOY.md](DEPLOY.md).

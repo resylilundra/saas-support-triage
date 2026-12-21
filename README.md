@@ -28,6 +28,23 @@ retriever nor an LLM. No model output can alter routing.
 
 Label/taxonomy rules live in `data/triage_policy.md`; schema in `data/schema.json`.
 
+## Architecture
+
+```text
+ticket (+ optional screenshot)
+            |
+            v
+ preprocess -> deterministic escalation -----> on-call route, no LLM/RAG/draft
+            |
+            v
+ vision evidence (untrusted) -> schema-validated extraction -> vector retrieval
+                                                               |
+                                                               v
+                                                grounded draft + checked citations
+
+LLM calls: bounded validation retry -> transient-failure fallback -> SQLite cache
+```
+
 ## Project layout
 
 ```text
@@ -50,12 +67,14 @@ src/
   evaluate.py          # LLM evaluation/scoring
   evaluate_rag.py      # retrieval metrics, comparisons, optional answer judge
   baseline.py          # sklearn baseline (side-by-side, not in pipeline)
-  rag/                 # chunking, embedding providers, Qdrant, retrieval, grounded answers
+   rag/                 # chunking, embedding providers, Qdrant, retrieval, grounded answers
+   vision.py             # optional screenshot UI-evidence extraction
 scripts/
   generate_large_dataset.py
   generate_kb.py                                # deterministic new KB/data generation
   index_kb.py                                   # local Qdrant indexing CLI
-  judge_agreement.py                            # human-vs-judge agreement
+   judge_agreement.py                            # human-vs-judge agreement
+   generate_screenshots.py                       # 12 synthetic screenshot fixtures
 tests/                 # offline, no API calls
 reports/               # generated JSON reports (gitignored)
 ```
@@ -83,11 +102,9 @@ python -m pytest -q
 # 2) (Optional) regenerate expanded synthetic train/test data
 python scripts/generate_large_dataset.py
 
-# 3) LLM evaluation (1 API call per ticket; costs tokens)
-python -m src.evaluate --split dev --limit 4   # smoke test
-python -m src.evaluate --split dev            # -> reports/dev_report.json
-python -m src.evaluate --split holdout        # -> reports/holdout_report.json
-python -m src.evaluate --split test           # -> reports/test_report.json (80 calls)
+# 3) LLM evaluation (paid; every run needs an explicit cost guard)
+python -m src.evaluate --split dev --limit 4 --max-cost-usd 1
+python -m src.evaluate --split dev --max-cost-usd 1
 
 # 4) Scikit-learn baseline (local, no API/cost), predicts issue_type & product_area
 python -m src.baseline                        # train->test, -> reports/baseline_test_report.json
@@ -106,6 +123,9 @@ python -m src.evaluate_rag --split dev --max-cost-usd 1
 # 8) Optional answer drafting and LLM groundedness judge (uses API; max-cost guarded)
 python -m src.evaluate_rag --split dev --answers --judge --max-cost-usd 1
 python -m scripts.judge_agreement --input data/judge_sample.csv
+
+# 9) Offline screenshot extractor evaluation
+python -m src.evaluate_screenshots --provider fake
 ```
 
 `src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
@@ -149,10 +169,10 @@ Screenshots from the local walkthrough:
 ![Nimbus API health response](docs/screenshots/api-health.png)
 
 Deployment assumptions and preflight checks are documented in
-[docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). No deployment is configured.
+[docs/DEPLOY.md](docs/DEPLOY.md). No deployment is configured.
 For clone/setup commands and local operating steps, see
 [docs/RUNBOOK.md](docs/RUNBOOK.md); interview notes are in
-[docs/INTERVIEW.md](docs/INTERVIEW.md).
+[docs/INTERVIEW_QA.md](docs/INTERVIEW_QA.md).
 
 ## Optional embedding experiment
 
@@ -180,6 +200,7 @@ separate final holdout command.
 | `kb_eval_dev` | 60 (15/lang) | Synthetic KB retrieval development queries |
 | `kb_eval_holdout` | 24 (6/lang) | Frozen synthetic KB retrieval evaluation queries |
 | `hard_tickets` | 40 (10/lang) | Messy synthetic cases; labels are author-unreviewed |
+| `screenshot_gold` | 12 | Synthetic dialog text-extraction mechanics only |
 
 `train`/`test` are template-generated from the clarified policy with escalation labels verified against `src/escalation.py`. They are disjoint from dev/holdout and from each other, and use disjoint template texts (no exact/normalized template leakage) to avoid inflating baseline scores. Regenerate with `python scripts/generate_large_dataset.py`. **Do not tune on `holdout` or `test`;** if you change the system after seeing them, treat that split as burned and create a fresh one.
 
@@ -212,4 +233,4 @@ triage pipeline. RESULTS: to be pasted by the author from
 - **Grounding boundary:** answer output is schema-checked, citations must reference retrieved articles, and persistent validation failures return an empty draft with insufficient context.
 - **Robust input handling:** quoted/forwarded history removed; negated/resolved and single-customer cases suppressed to reduce false escalations (regex can still miss paraphrases or over-trigger).
 - **Strict contract:** JSON Schema boundary + bounded validation retries with token accounting; policy lives in data.
-- **Limits:** summaries unscored, simple bounded retries (no cache/confidence/fallback), accent/case normalization is not full language handling, cost/latency are single-run measurements, no PII/real feed/persistence.
+- **Limits:** summaries are unscored; citation membership is not factual entailment; fake embeddings test plumbing rather than retrieval quality; screenshot fixtures are synthetic; local cache/Qdrant need a single instance; no real PII or traffic was used.
