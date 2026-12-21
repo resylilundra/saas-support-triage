@@ -35,6 +35,7 @@ data/
   kb_eval_dev.jsonl                             # 60 retrieval queries, 15/lang
   kb_eval_holdout.jsonl                         # 24 frozen retrieval queries, 6/lang
   hard_tickets.jsonl                            # 40 messy synthetic tickets; labels unreviewed
+  judge_sample.csv                              # 20 dev examples; human_label starts empty
   tickets.jsonl / gold_labels.jsonl             # dev: 40 (10/lang), used for tuning
   holdout_tickets.jsonl / holdout_labels.jsonl  # holdout: 16 (4/lang), frozen
   train_tickets.jsonl / train_labels.jsonl      # train: 360, synthetic/balanced
@@ -45,12 +46,14 @@ src/
   schema_validation.py
   triage.py            # pipeline + retry
   evaluate.py          # LLM evaluation/scoring
+  evaluate_rag.py      # retrieval metrics, comparisons, optional answer judge
   baseline.py          # sklearn baseline (side-by-side, not in pipeline)
   rag/                 # chunking, embedding providers, Qdrant, retrieval, grounded answers
 scripts/
   generate_large_dataset.py
   generate_kb.py                                # deterministic new KB/data generation
   index_kb.py                                   # local Qdrant indexing CLI
+  judge_agreement.py                            # human-vs-judge agreement
 tests/                 # offline, no API calls
 reports/               # generated JSON reports (gitignored)
 ```
@@ -94,6 +97,13 @@ python scripts/generate_kb.py
 
 # 6) Index the KB locally without API calls
 python -m scripts.index_kb --provider fake
+
+# 7) Compare retrieval configurations offline; API-backed options are skipped without a key
+python -m src.evaluate_rag --split dev --max-cost-usd 1
+
+# 8) Optional answer drafting and LLM groundedness judge (uses API; max-cost guarded)
+python -m src.evaluate_rag --split dev --answers --judge --max-cost-usd 1
+python -m scripts.judge_agreement --input data/judge_sample.csv
 ```
 
 `src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
@@ -117,6 +127,11 @@ The KB articles and retrieval queries are synthetic and generated offline by
 `data/SPLITS.lock`; do not regenerate or tune on it. Hard-ticket labels are
 author-unreviewed and must be reviewed by hand before reporting results. The
 generator refuses to overwrite an existing file if its contents differ.
+RAG evaluation compares configured chunk sizes and embedding options, prints
+recall@k/MRR and latency, and writes JSON under `reports/`. The holdout may be
+run once; repeating it requires `--allow-rerun` and marks it as burned. The
+judge-label CSV is created with blank human labels; only fill those labels
+after manually reviewing the examples.
 
 ## Results (from generated reports, `gpt-4o-mini`)
 

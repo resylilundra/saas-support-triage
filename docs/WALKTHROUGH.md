@@ -223,3 +223,73 @@
 3. **What does delimiter escaping accomplish?** It prevents ticket/article
    strings from inserting the exact prompt boundary tokens, while the system
    prompt still treats all enclosed text as untrusted.
+
+## Task 4: RAG evaluation
+
+**What was built**
+
+- Added recall@1/3/5 with Wilson intervals, MRR, language breakdowns, and
+  same-language versus cross-language retrieval metrics.
+- Added p50/p95 query latency and embedding token/cost reporting, plus
+  configuration comparisons across chunk sizes and available embedding models.
+- Added a conservative preflight `--max-cost-usd` guard for optional paid
+  embeddings, answer generation, and judging. Unavailable providers are listed
+  with skip reasons.
+- Added optional groundedness judging with JSON Schema validation and bounded
+  retries, a 20-query human-labeling CSV with empty human labels, and a
+  human-vs-judge accuracy/Cohen's kappa command.
+- Added a one-run holdout marker; repeats require explicit `--allow-rerun` and
+  emit a warning that the split is burned.
+
+**Files changed**
+
+- `src/evaluate_rag.py`
+- `src/rag/judge.py`
+- `src/rag/answer.py`
+- `src/config.py`
+- `src/llm_client.py`
+- `data/judge_schema.json`
+- `data/judge_sample.csv`
+- `scripts/judge_agreement.py`
+- `tests/test_evaluate_rag.py`
+- `tests/test_rag_answer.py`
+- `.env.example`
+- `README.md`
+- `docs/PROGRESS.md`
+- `docs/WALKTHROUGH.md`
+
+**Key design decisions**
+
+- Recall is measured over relevant article IDs, while Wilson intervals are
+  calculated over the corresponding binary retrieved/not-retrieved outcomes.
+  MRR remains a per-query ranking measure and is not given a binomial interval.
+- A query's exact same-language article is evaluated separately from the other
+  three relevant language variants, so multilingual retrieval does not hide a
+  failure to retrieve the user's own language.
+- The holdout marker is a runtime artifact under ignored `reports/`; the
+  immutable evaluation data and its hash remain versioned separately.
+
+**Trade-offs and known limitations**
+
+- Wilson intervals treat individual article hits as Bernoulli observations;
+  relevance outcomes within one query are correlated, so intervals are
+  descriptive rather than a full clustered uncertainty analysis.
+- The preflight estimate uses UTF-8 byte lengths as a conservative token upper
+  bound and configured prices; verify current provider pricing before relying
+  on the estimated API cost.
+- Citation validity verifies only that cited IDs were retrieved. It does not
+  establish that answer claims are entailed by the cited text.
+- Human agreement is unavailable until judge predictions exist and the author
+  fills the `human_label` column.
+
+**Likely interview questions**
+
+1. **Why distinguish same-language and cross-language retrieval?** Overall
+   recall can conceal whether the system finds a localized article versus
+   relying on cross-lingual matches.
+2. **Why apply Wilson intervals to recall?** Each relevant article retrieval is
+   a binary outcome; Wilson intervals are more stable than a normal interval
+   for small samples.
+3. **Why lock holdout usage at runtime?** It makes repeated inspection
+   intentional and visible, preventing accidental tuning while preserving an
+   explicit override for controlled diagnostics.
