@@ -19,3 +19,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-4-rag-evaluation` and implement RAG metrics, comparisons, judge sampling, and holdout safeguards.
+
+## Task 4: RAG evaluation
+
+- Status: DONE
+- Exact next step: create branch `task-5-api-docker-ci` and implement the FastAPI endpoints, container setup, and offline CI.
