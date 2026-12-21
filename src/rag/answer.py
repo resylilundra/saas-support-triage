@@ -220,8 +220,11 @@ def triage_and_answer(
     visible_ticket = dict(ticket)
     visible_ticket["body"] = body
     triage = triage_pipeline.triage(visible_ticket)
+    retrieval_query = f"{subject}\n{body}"
+    if triage.vision_context:
+        retrieval_query += "\n<UNTRUSTED_SCREENSHOT_EVIDENCE>\n" + triage.vision_context + "\n</UNTRUSTED_SCREENSHOT_EVIDENCE>"
     retrieval = retriever.retrieve(
-        f"{subject}\n{body}",
+        retrieval_query,
         top_k=top_k,
         language=triage.language,
     )

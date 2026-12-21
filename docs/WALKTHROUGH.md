@@ -58,6 +58,22 @@ The estimate intentionally over-approximates byte length as tokens. This can
 reject a safe run, but cannot understate the configured retry/fallback budget.
 Provider invoices remain authoritative.
 
+## Task 7: Screenshot triage
+
+`src/vision.py` defines an injectable vision interface with offline fake and
+OpenAI implementations. It validates exactly `visible_error_text`, `ui_area`,
+and `readable`; image text is serialized into an explicitly untrusted prompt
+section and used as retrieval context only after deterministic escalation.
+
+`scripts/generate_screenshots.py` creates twelve synthetic error dialogs and
+`data/screenshot_gold.jsonl`. These labels are synthetic, author-unreviewed,
+and only test text-extraction mechanics. `python -m src.evaluate_screenshots`
+prints the fake or live extractor match count without writing a claim to docs.
+
+The API intentionally does not accept arbitrary filesystem paths. A future API
+should accept bounded image uploads or object-store references rather than let
+remote callers request local files.
+
 ## Task 0: Hygiene and statistical rigor
 
 **What was built**

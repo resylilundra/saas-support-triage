@@ -37,8 +37,8 @@
 
 ## Task 7: Project screenshots
 
-- Status: DONE
-- Exact next step: create branch `task-8-deployment-prep` and prepare deployment documentation/configuration without deploying.
+- Status: IN PROGRESS
+- Exact next step: run the full offline suite for the screenshot-triage vision extractor, then commit and merge Task 7.
 
 ## Task 8: Deployment preparation
 
