@@ -1,0 +1,29 @@
+services:
+  - type: web
+    name: multilingual-saas-support-triage
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8000"
+      - key: MAX_REQUEST_BYTES
+        value: "16384"
+      - key: QDRANT_PATH
+        value: /var/data/qdrant
+      - key: LLM_CACHE_PATH
+        value: /var/data/llm_cache.sqlite3
+      - key: API_KEY
+        generateValue: true
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: EMBEDDING_PROVIDER
+        value: openai
+      - key: EMBEDDING_MODEL
+        value: text-embedding-3-small
+      - key: EMBEDDING_VECTOR_SIZE
+        value: "1536"
+    disk:
+      name: triage-data
+      mountPath: /var/data
+      sizeGB: 1
