@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import statistics
 import time
 from datetime import datetime, timezone
@@ -38,6 +39,27 @@ FIELDS_TO_SCORE = {
     "product_area": "product_area",
     "escalation_required": "escalation_required",
 }
+
+
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float, float]:
+    """Return point estimate and a two-sided Wilson 95% interval."""
+    if n <= 0:
+        raise ValueError("n must be positive.")
+    if k < 0 or k > n:
+        raise ValueError("k must be between 0 and n.")
+
+    point = k / n
+    z_squared = z * z
+    denominator = 1 + z_squared / n
+    center = (point + z_squared / (2 * n)) / denominator
+    margin = z * math.sqrt(
+        (point * (1 - point) / n) + (z_squared / (4 * n * n))
+    ) / denominator
+    return (
+        round(point, 4),
+        round(max(0.0, center - margin), 4),
+        round(min(1.0, center + margin), 4),
+    )
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -113,6 +135,11 @@ def run(
             "correct": correct[field],
             "total": total,
             "accuracy_pct": round(correct[field] / total * 100, 1),
+            "wilson_95": {
+                "point": wilson_interval(correct[field], total)[0],
+                "lower": wilson_interval(correct[field], total)[1],
+                "upper": wilson_interval(correct[field], total)[2],
+            },
             "mismatches": mismatches[field],
         }
         for field in FIELDS_TO_SCORE
@@ -151,9 +178,11 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"Tickets evaluated: {report['evaluated']}")
     print("\nAccuracy:")
     for field, scores in report["accuracy"].items():
+        interval = scores["wilson_95"]
         print(
             f"  {field}: {scores['correct']}/{scores['total']} "
-            f"({scores['accuracy_pct']:.1f}%)"
+            f"({scores['accuracy_pct']:.1f}%, "
+            f"95% CI [{interval['lower']:.4f}, {interval['upper']:.4f}])"
         )
         for mismatch in scores["mismatches"]:
             print(

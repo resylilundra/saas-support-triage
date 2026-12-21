@@ -1,5 +1,12 @@
 # Multilingual SaaS Support Triage
 
+## Frozen data policy
+
+The holdout and test splits, plus the train split, are frozen. Their SHA-256
+hashes are recorded in `data/SPLITS.lock` and checked by pytest. If a frozen
+split changes for any reason, treat that split as burned, create a fresh split
+under a new name, and lock it only after recording the change and the reason.
+
 A clean-room portfolio project: triage Nimbus support tickets (English, German, French, Spanish) with deterministic safety rules + schema-validated LLM extraction, plus evaluation and a scikit-learn baseline.
 
 **Nimbus** and all tickets/labels are fictional and synthetic for this project (no real customer or third-party assignment data).
