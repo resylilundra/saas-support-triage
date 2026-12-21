@@ -14,3 +14,8 @@
 
 - Status: DONE
 - Exact next step: create branch `task-3-grounded-answer` and add schema-validated grounded answers with escalation-first routing.
+
+## Task 3: Grounded answer drafting
+
+- Status: DONE
+- Exact next step: create branch `task-4-rag-evaluation` and implement RAG metrics, comparisons, judge sampling, and holdout safeguards.

@@ -17,7 +17,12 @@ A clean-room portfolio project: triage Nimbus support tickets (English, German, 
 1. **Preprocess:** strip quoted/forwarded history so old incidents cannot re-trigger escalation.
 2. **Deterministic escalation (Python, not the LLM):** named regex rules detect `service_wide_outage`, `data_exposure`, and `credential_leak`. They set `escalation_required`, `escalation_rule`, `escalation_evidence`, and `send_to_oncall`. The model cannot override routing (prompt-injection resistant for escalation).
 3. **LLM extraction:** model returns 5 strict fields — `language`, `issue_type`, `priority`, `product_area`, `summary` (JSON Schema, `additionalProperties: false`, enums). Invalid output triggers a bounded retry with validation feedback; persistent failure raises.
-4. **Evaluation:** scores field accuracy/mismatches, latency, tokens, and estimated API cost against gold labels (`summary` not scored).
+4. **Grounded answer (RAG):** non-escalated tickets retrieve relevant KB passages and draft a schema-validated answer with article citations. Ticket and article text are delimited as untrusted data; citations are checked against retrieved article IDs.
+5. **Evaluation:** scores field accuracy/mismatches, latency, tokens, and estimated API cost against gold labels (`summary` not scored).
+
+**Safety invariant:** when deterministic rules require escalation, the answer
+pipeline returns routing information with `draft=None` and calls neither the
+retriever nor an LLM. No model output can alter routing.
 
 Label/taxonomy rules live in `data/triage_policy.md`; schema in `data/schema.json`.
 
@@ -41,7 +46,7 @@ src/
   triage.py            # pipeline + retry
   evaluate.py          # LLM evaluation/scoring
   baseline.py          # sklearn baseline (side-by-side, not in pipeline)
-  rag/                 # chunking, embedding providers, Qdrant, retrieval
+  rag/                 # chunking, embedding providers, Qdrant, retrieval, grounded answers
 scripts/
   generate_large_dataset.py
   generate_kb.py                                # deterministic new KB/data generation
@@ -138,7 +143,8 @@ generator refuses to overwrite an existing file if its contents differ.
 
 ## Design decisions & limitations
 
-- **Safety first:** escalation/routing is deterministic, tested, and non-overridable; rules are biased toward safety on incidents.
+- **Safety first:** escalation/routing is deterministic, tested, and non-overridable; escalated tickets bypass retrieval and answer generation.
+- **Grounding boundary:** answer output is schema-checked, citations must reference retrieved articles, and persistent validation failures return an empty draft with insufficient context.
 - **Robust input handling:** quoted/forwarded history removed; negated/resolved and single-customer cases suppressed to reduce false escalations (regex can still miss paraphrases or over-trigger).
 - **Strict contract:** JSON Schema boundary + bounded validation retries with token accounting; policy lives in data.
 - **Limits:** summaries unscored, simple bounded retries (no cache/confidence/fallback), accent/case normalization is not full language handling, cost/latency are single-run measurements, no PII/real feed/persistence.
