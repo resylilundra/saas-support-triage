@@ -90,18 +90,20 @@ python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on
 
 ## Results (from generated reports, `gpt-4o-mini`)
 
-| Field | Dev 40 (in-sample) | Holdout 16 (untouched) | Test 80 (synthetic, prior run) |
+| Field | Dev 40 (in-sample) | Holdout 16 (untouched) | Test 80 (synthetic, author-run) |
 |---|---:|---:|---:|
-| Language | 100.0% | 100.0% | 100.0% |
-| Issue type | 97.5% (39/40) | 100.0% | 100.0% |
-| Priority | 100.0% | 100.0% | 100.0% |
-| Product area | 95.0% (38/40) | 100.0% | 98.8% (79/80) |
-| Escalation | 100.0% | 100.0% | 100.0% |
+| Language | 100.0% | 100.0% | 100.0% (80/80) |
+| Issue type | 97.5% (39/40) | 100.0% | 100.0% (80/80) |
+| Priority | 100.0% | 100.0% | 100.0% (80/80) |
+| Product area | 95.0% (38/40) | 100.0% | 90.0% (72/80) |
+| Escalation | 100.0% | 100.0% | 100.0% (80/80) |
 
 - **Dev mismatches:** t06 `issue_type bug!=login`, `product_area web_app!=authentication`; t40 `product_area general!=web_app`.
-- **Test (prior run):** `reports/test_report.json` reflects an earlier synthetic test set (before fixing train/test template leakage); it includes fr-test-014 `product_area general!=web_app` and ~$0.0258 cost. After regenerating disjoint train/test templates the LLM test split was **not re-evaluated** here (requires API key/calls); re-run `python -m src.evaluate --split test` to refresh.
+- **Test mismatches (author-provided run):** product area was predicted as `general` instead of `web_app` for de-test-013, en-test-013, fr-test-013, de-test-015, es-test-015, fr-test-015, es-test-013, and en-test-015.
+- **Test 95% Wilson intervals (n=80):** language, issue type, priority, and escalation each 80/80, interval [0.9542, 1.0000]; product area 72/80, interval [0.8149, 0.9485].
+- **Test cost and latency (author-provided run):** estimated API cost $0.025765; 156,333 input tokens and 3,858 output tokens; mean latency 1,489.5 ms, p50 1,328.5 ms, maximum 8,991.3 ms.
 - **Cost/latency (approx., dev/holdout):** dev ~$0.0130 (78.6k in / 2.1k out tokens), holdout ~$0.0052.
-- **Interpretation:** deterministic escalation stayed 100% (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.
+- **Interpretation:** deterministic escalation stayed 100% on this synthetic test set (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.
 
 ## Scikit-learn baseline
 
