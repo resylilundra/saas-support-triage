@@ -59,6 +59,31 @@ def test_run_scores_all_fields_and_cost():
     assert report["summary_scored"] is False
 
 
+@pytest.mark.parametrize(
+    ("k", "n", "expected"),
+    [
+        (0, 10, (0.0, 0.0, 0.2776)),
+        (10, 10, (1.0, 0.7224, 1.0)),
+        (5, 10, (0.5, 0.2365, 0.7635)),
+    ],
+)
+def test_wilson_interval(k, n, expected):
+    point, lower, upper = evaluate.wilson_interval(k, n)
+
+    assert point == expected[0]
+    assert lower == pytest.approx(expected[1], abs=0.0002)
+    assert upper == pytest.approx(expected[2], abs=0.0002)
+
+
+def test_wilson_interval_rejects_invalid_counts():
+    with pytest.raises(ValueError, match="k must be between"):
+        evaluate.wilson_interval(-1, 10)
+    with pytest.raises(ValueError, match="k must be between"):
+        evaluate.wilson_interval(11, 10)
+    with pytest.raises(ValueError, match="n must be positive"):
+        evaluate.wilson_interval(0, 0)
+
+
 def test_run_records_mismatches():
     tickets = evaluate.load_jsonl(evaluate.TICKETS_PATH)
     labels = evaluate.load_jsonl(evaluate.LABELS_PATH)

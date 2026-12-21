@@ -145,3 +145,19 @@ def test_main_writes_baseline_report(monkeypatch, tmp_path):
 
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["targets"]["issue_type"]["accuracy"]["correct"] == 13
+
+
+def test_baseline_accuracy_includes_wilson_interval():
+    _require_sklearn()
+    accuracy = baseline.score_predictions(
+        [
+            baseline.Prediction("x1", "a", "a"),
+            baseline.Prediction("x2", "b", "b"),
+        ],
+        labels=["a", "b"],
+    )
+
+    interval = accuracy["accuracy"]["wilson_95"]
+    assert interval["point"] == 1.0
+    assert interval["lower"] == pytest.approx(0.3425, abs=0.001)
+    assert interval["upper"] == 1.0
