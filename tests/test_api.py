@@ -217,3 +217,68 @@ def test_validation_error_is_clear():
     )
 
     assert response.status_code == 422
+
+
+class FailingExtractor:
+    def __init__(self, error):
+        self.error = error
+
+    def extract(self, subject, body, *, feedback=None):
+        raise self.error
+
+
+class ProviderError(Exception):
+    """Stands in for SDK errors that are neither ValueError nor RuntimeError."""
+
+
+def failing_client(error):
+    from api.main import create_app
+
+    return TestClient(
+        create_app(
+            triage_pipeline=TriagePipeline(FailingExtractor(error)),
+            retriever=FakeRetriever(),
+            answerer=AnswerGenerator(FakeAnswerExtractor()),
+            api_key="",
+        )
+    )
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("bad output"),
+        RuntimeError("no key"),
+        TimeoutError("slow"),
+        ProviderError("down"),
+    ],
+)
+def test_triage_keeps_escalation_when_extraction_fails(error):
+    response = failing_client(error).post(
+        "/triage",
+        json={
+            "id": "incident-llm-down",
+            "subject": "Service down for everyone",
+            "body": "Our whole team cannot access Nimbus.",
+        },
+    )
+
+    assert response.status_code == 200
+    result = response.json()
+    assert result["escalation_required"] is True
+    assert result["send_to_oncall"] is True
+    assert result["escalation_rule"] == "service_wide_outage"
+    assert result["escalation_evidence"]
+    assert result["issue_type"] is None
+
+
+@pytest.mark.parametrize(
+    ("error", "status"), [(ValueError("bad output"), 502), (RuntimeError("no key"), 503)]
+)
+def test_triage_failure_without_escalation_is_still_an_error(error, status):
+    response = failing_client(error).post(
+        "/triage",
+        json={"id": "t", "subject": "Calendar sync", "body": "Events do not update."},
+    )
+
+    assert response.status_code == status

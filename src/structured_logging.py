@@ -14,7 +14,7 @@ class JsonFormatter(logging.Formatter):
     _fields = (
         "request_id", "model", "tokens_in", "tokens_out", "latency_ms",
         "cost_usd", "cache_hit", "retries", "fallback_used", "outcome",
-        "ticket_hash", "ticket_length",
+        "ticket_hash", "ticket_length", "error_type",
     )
 
     def format(self, record: logging.LogRecord) -> str:
@@ -23,6 +23,16 @@ class JsonFormatter(logging.Formatter):
             {field: getattr(record, field) for field in self._fields if hasattr(record, field)}
         )
         return json.dumps(payload, sort_keys=True)
+
+
+def configure_json_logging(logger: logging.Logger) -> None:
+    """Attach one JSON handler for application request telemetry."""
+    if any(isinstance(handler.formatter, JsonFormatter) for handler in logger.handlers):
+        return
+    handler = logging.StreamHandler()
+    handler.setFormatter(JsonFormatter())
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
 
 
 def ticket_metadata(ticket: dict[str, Any]) -> dict[str, Any]:

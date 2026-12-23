@@ -13,15 +13,16 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from src import config
-from src.factories import make_embedder
+from src.escalation import EscalationResult, check_escalation
+from src.factories import make_embedder, make_vector_store
 from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
 from src.rag.retrieve import Retriever
-from src.rag.store import QdrantVectorStore
 from src.triage import TriagePipeline
-from src.structured_logging import ticket_metadata
+from src.structured_logging import configure_json_logging, ticket_metadata
 
 
 LOGGER = logging.getLogger(__name__)
+configure_json_logging(LOGGER)
 
 
 class TicketRequest(BaseModel):
@@ -33,12 +34,14 @@ class TicketRequest(BaseModel):
 
 
 class TriageResponse(BaseModel):
+    """Triage result; extracted fields are null if an escalation outlived the LLM."""
+
     id: str
-    language: str
-    issue_type: str
-    priority: str
-    product_area: str
-    summary: str
+    language: str | None
+    issue_type: str | None
+    priority: str | None
+    product_area: str | None
+    summary: str | None
     escalation_required: bool
     escalation_rule: str | None
     escalation_evidence: str | None
@@ -61,14 +64,28 @@ class AnswerResponse(BaseModel):
     embedding_cost_usd: float
 
 
+def _routing_only_response(ticket_id: str, route: EscalationResult) -> dict[str, Any]:
+    """Preserve deterministic on-call routing when LLM extraction is unavailable."""
+    return {
+        "id": ticket_id,
+        "language": None,
+        "issue_type": None,
+        "priority": None,
+        "product_area": None,
+        "summary": None,
+        "escalation_required": True,
+        "escalation_rule": route.rule,
+        "escalation_evidence": route.evidence,
+        "send_to_oncall": True,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+    }
+
+
 def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]:
     triage_pipeline = TriagePipeline()
     embedder = make_embedder()
-    store = QdrantVectorStore(
-        vector_size=embedder.vector_size,
-        location=config.QDRANT_PATH,
-        collection_name=config.QDRANT_COLLECTION,
-    )
+    store = make_vector_store(embedder)
     return triage_pipeline, Retriever(embedder, store), AnswerGenerator()
 
 
@@ -145,20 +162,37 @@ def create_app(
     def triage(ticket: TicketRequest, request: Request) -> dict[str, Any]:
         started = time.perf_counter()
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        route = check_escalation(f"{ticket.subject}\n{ticket.body}")
         try:
             result = request.app.state.triage_pipeline.triage(
                 ticket.model_dump()
             )
-        except ValueError as error:
-            raise HTTPException(
-                status_code=502,
-                detail=f"Triage extraction failed: {error}",
-            ) from error
-        except RuntimeError as error:
-            raise HTTPException(
-                status_code=503,
-                detail=f"Triage service unavailable: {error}",
-            ) from error
+        except Exception as error:
+            # Provider SDK errors share no base class with ours, so catch broadly:
+            # no extraction failure may hide an incident from on-call.
+            if route.escalate:
+                LOGGER.warning(
+                    "triage_request",
+                    extra={
+                        "request_id": request_id,
+                        "latency_ms": round((time.perf_counter() - started) * 1000, 1),
+                        "outcome": "escalated_without_extraction",
+                        "error_type": type(error).__name__,
+                        **ticket_metadata(ticket.model_dump()),
+                    },
+                )
+                return _routing_only_response(ticket.id, route)
+            if isinstance(error, ValueError):
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Triage extraction failed: {error}",
+                ) from error
+            if isinstance(error, RuntimeError):
+                raise HTTPException(
+                    status_code=503,
+                    detail=f"Triage service unavailable: {error}",
+                ) from error
+            raise
         LOGGER.info(
             "triage_request",
             extra={

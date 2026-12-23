@@ -32,6 +32,7 @@ LOCAL_EMBEDDING_MODEL = os.getenv(
 LOCAL_EMBEDDING_VECTOR_SIZE = int(os.getenv("LOCAL_EMBEDDING_VECTOR_SIZE", "384"))
 QDRANT_PATH = os.getenv("QDRANT_PATH", str(PROJECT_ROOT / "storage" / "qdrant"))
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "nimbus_kb")
+VECTOR_STORE = os.getenv("VECTOR_STORE", "qdrant")
 CHAT_FALLBACK_MODELS = tuple(
     value.strip() for value in os.getenv("CHAT_FALLBACK_MODELS", "").split(",") if value.strip()
 )

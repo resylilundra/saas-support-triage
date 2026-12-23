@@ -134,6 +134,8 @@ python -m src.evaluate_screenshots --provider fake
 
 The FastAPI app exposes `GET /health`, `POST /triage`, and `POST /answer`.
 Requests require `id`, `subject`, and `body`; unknown fields are rejected.
+If LLM extraction fails on an escalated ticket, `/triage` still returns 200 with
+the on-call routing and null extracted fields; other tickets return an error.
 `API_KEY` optionally protects both POST routes with an `X-API-Key` header,
 and `MAX_REQUEST_BYTES` limits request bodies. Invalid `Content-Length` values
 are rejected, and malformed model responses or negative retry settings fail
