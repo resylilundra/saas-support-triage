@@ -1,4 +1,5 @@
 import json
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -119,3 +120,25 @@ def test_hard_tickets_are_marked_unreviewed_and_match_schema():
         escalation = check_escalation(f"{ticket['subject']}\n{ticket['body']}")
         assert escalation.escalate is label["escalation_required"], ticket["id"]
         assert escalation.rule == label["escalation_rule"], ticket["id"]
+
+
+def test_kb_articles_share_no_sections_across_topics():
+    """Boilerplate sections made every article useless for answering questions."""
+    sections = Counter()
+    for path in (DATA / "kb").glob("kb-*.json"):
+        body = json.loads(path.read_text(encoding="utf-8"))["body"]
+        sections.update(part.split("\n", 1)[1].strip() for part in body.split("## ")[1:])
+
+    assert max(sections.values()) == 1
+
+
+def test_kb_translations_state_the_same_numbers():
+    for path in (DATA / "kb").glob("kb-*-en.json"):
+        numbers = set()
+        for language in LANGUAGES:
+            translated = path.with_name(path.name.replace("-en.json", f"-{language}.json"))
+            body = json.loads(translated.read_text(encoding="utf-8"))["body"]
+            body = body.replace("50.000", "50000").replace("50,000", "50000").replace("50 000", "50000")
+            body = body.replace("8 h 00", "8:00")
+            numbers.add(tuple(sorted(re.findall(r"\d+", body))))
+        assert len(numbers) == 1, path.name

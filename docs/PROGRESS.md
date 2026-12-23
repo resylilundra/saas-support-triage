@@ -54,8 +54,9 @@
 ## Automatic quality control
 
 - Status: DONE (`src/rag/quality.py`); checked with real models on four cases.
-- Exact next step: write topic-specific steps in the KB articles, which currently
-  share generic text, then re-measure retrieval on `kb_eval_dev`.
+- KB articles rewritten with topic-specific steps (`scripts/kb_content.py`) and
+  `kb_eval_dev` retrieval re-measured.
+- Exact next step: run the full triage evaluation with `gpt-6-luna`.
 
 ## Task 10: Runbook and interview preparation
 

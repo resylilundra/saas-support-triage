@@ -81,6 +81,7 @@ src/
 scripts/
   generate_large_dataset.py
   generate_kb.py                                # deterministic new KB/data generation
+  kb_content.py                                 # article text in four languages
   index_kb.py                                   # local Qdrant indexing CLI
    judge_agreement.py                            # human-vs-judge agreement
    generate_screenshots.py                       # 12 synthetic screenshot fixtures
@@ -116,9 +117,14 @@ Embedding providers (`EMBEDDING_PROVIDER`):
 
 | Provider | Used for | Dev recall@5 | Dev MRR |
 |---|---|---:|---:|
-| `local` (default) | Development; free, downloads the model on first use | 0.429 | 0.758 |
-| `openai` | Docker and deployment; keeps the image small | not measured | not measured |
-| `fake` | Tests only; the API refuses it unless `ALLOW_FAKE_EMBEDDINGS=true` | 0.196 | 0.250 |
+| `local` (default) | Development; free, downloads the model on first use | 0.963 | 1.000 |
+| `openai` | Docker and deployment; keeps the image small | 0.879 | 1.000 |
+| `fake` | Tests only; the API refuses it unless `ALLOW_FAKE_EMBEDDINGS=true` | 0.146 | 0.202 |
+
+These scores are optimistic. The articles were written with the evaluation
+questions in view, some headings closely match them, and the 60 dev queries are
+built from only 32 base questions. The retrieval holdout uses the same base
+questions, so it is not an independent check of these articles either.
 
 Each model gets its own Qdrant collection, so vectors from two models never mix.
 
@@ -141,7 +147,7 @@ python -m src.baseline --train-split dev --test-split holdout  # illustrative sm
 python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on test split
 
 # 5) Generate the new synthetic KB and retrieval datasets (creates files once)
-python scripts/generate_kb.py
+python -m scripts.generate_kb
 
 # 6) Index the KB with the configured embeddings (no API calls with `local`)
 python -m scripts.index_kb
@@ -282,7 +288,7 @@ after manually reviewing the examples.
 
 - **Safety first:** escalation/routing is deterministic, tested, and non-overridable; escalated tickets bypass retrieval and answer generation.
 - **Grounding boundary:** answer output is schema-checked, citations must reference retrieved articles, and persistent validation failures return an empty draft with insufficient context.
-- **Knowledge base is a placeholder:** in all 32 articles, four of the five sections are identical across topics and give no product-specific steps. Real-model checks therefore often return no draft, even for "I forgot my password". This is the correct response to that content, not a retrieval failure.
+- **Fictional knowledge base:** the 32 articles describe an invented product and have not been checked by native speakers. In a real-model check of 12 newly worded questions, the 10 covered by the articles got an approved reply and the 2 not covered got none. That is a smoke test, not a benchmark.
 - **Robust input handling:** quoted/forwarded history removed; negated/resolved and single-customer cases suppressed to reduce false escalations (regex can still miss paraphrases or over-trigger).
 - **Strict contract:** JSON Schema boundary + bounded validation retries with token accounting; policy lives in data.
 - **Limits:** summaries are unscored; citation membership is not factual entailment; fake embeddings test plumbing rather than retrieval quality; screenshot fixtures are synthetic; local cache/Qdrant need a single instance; no real PII or traffic was used.
