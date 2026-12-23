@@ -89,7 +89,8 @@ reports/               # generated JSON reports (gitignored)
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt          # pytest, jsonschema, openai, scikit-learn
+pip install -r requirements.txt          # core, API, and test dependencies
+pip install -r requirements-experiments.txt  # free local embeddings (large: includes PyTorch)
 cp .env.example .env                     # set OPENAI_API_KEY=...
 set -a; source .env; set +a
 ```
@@ -100,12 +101,22 @@ On Windows (PowerShell):
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+pip install -r requirements-experiments.txt
 $env:OPENAI_API_KEY = "your-key"
 ```
 
 `OPENAI_API_KEY` is needed only for live LLM evaluation or OpenAI embeddings;
-tests, the fake embedder, and the sklearn baseline do not use it. Optional local
-multilingual embeddings are isolated in `requirements-experiments.txt`.
+tests, local embeddings, and the sklearn baseline do not use it.
+
+Embedding providers (`EMBEDDING_PROVIDER`):
+
+| Provider | Used for | Dev recall@5 | Dev MRR |
+|---|---|---:|---:|
+| `local` (default) | Development; free, downloads the model on first use | 0.429 | 0.758 |
+| `openai` | Docker and deployment; keeps the image small | not measured | not measured |
+| `fake` | Tests only; the API refuses it unless `ALLOW_FAKE_EMBEDDINGS=true` | 0.196 | 0.250 |
+
+Each model gets its own Qdrant collection, so vectors from two models never mix.
 
 ## Run (end-to-end)
 
@@ -128,8 +139,8 @@ python -m src.baseline --llm-report reports/test_report.json   # delta vs LLM on
 # 5) Generate the new synthetic KB and retrieval datasets (creates files once)
 python scripts/generate_kb.py
 
-# 6) Index the KB locally without API calls
-python -m scripts.index_kb --provider fake
+# 6) Index the KB with the configured embeddings (no API calls with `local`)
+python -m scripts.index_kb
 
 # 7) Compare retrieval configurations offline; API-backed options are skipped without a key
 python -m src.evaluate_rag --split dev --max-cost-usd 1
@@ -142,7 +153,7 @@ python -m scripts.judge_agreement --input data/judge_sample.csv
 python -m src.evaluate_screenshots --provider fake
 ```
 
-`src.evaluate` options: `--model gpt-4o-mini` (default), `--output <path>`. Pricing constants are in `src/evaluate.py` (update before reporting cost). Reports are printed and saved as JSON.
+`src.evaluate` options: `--model gpt-6-luna` (default), `--output <path>`. Pricing is set in `src/config.py` for the default model (update it when changing models). Reports are printed and saved as JSON.
 
 ## API and container
 
@@ -150,6 +161,17 @@ The FastAPI app exposes `GET /health`, `POST /triage`, and `POST /answer`.
 Requests require `id`, `subject`, and `body`; unknown fields are rejected.
 If LLM extraction fails on an escalated ticket, `/triage` still returns 200 with
 the on-call routing and null extracted fields; other tickets return an error.
+
+Both POST routes accept an optional `image_base64` PNG or JPEG screenshot, up to
+`MAX_IMAGE_BYTES`. It is read by the vision model as untrusted evidence, kept on
+disk only for the request, and never affects routing. An invalid image returns
+422, except on an escalated ticket, where it is ignored.
+
+If the main model (`gpt-6-luna`) times out, is unreachable, or is retired, or
+returns an invalid response, the next model in `CHAT_FALLBACK_MODELS`
+(`gpt-5.4-mini`) takes over. Both are from OpenAI, so this does not cover a full
+provider outage. Vision has no backup model yet.
+
 `API_KEY` optionally protects both POST routes with an `X-API-Key` header,
 and `MAX_REQUEST_BYTES` limits request bodies. Invalid `Content-Length` values
 are rejected, and malformed model responses or negative retry settings fail
@@ -160,7 +182,7 @@ Build the local vector index before using `/answer`, with the same embedding
 provider and dimensions configured for the API:
 
 ```bash
-python -m scripts.index_kb --provider fake
+python -m scripts.index_kb
 uvicorn api.main:app --host 127.0.0.1 --port 8000
 ```
 
@@ -168,7 +190,7 @@ For Docker Compose, first create `.env` from `.env.example`, then index into
 the persistent Compose volume and start the API:
 
 ```bash
-docker compose run --rm api python -m scripts.index_kb --provider fake
+docker compose run --rm api python -m scripts.index_kb
 docker compose up --build
 ```
 
@@ -241,7 +263,7 @@ after manually reviewing the examples.
 
 - **Dev mismatch:** t40 `product_area general!=web_app`.
 - **Dev label correction:** t06 (a whole team unable to sign in) was labeled `login`/`authentication`, contradicting the policy's scope rule. The gold label is now `bug`/`web_app`, which is what the model had predicted; the dev column is the original run re-scored (previously 97.5% issue type, 95.0% product area).
-- **These LLM numbers predate a pipeline change:** quoted history is now stripped before the model call. Re-run the evaluation to refresh them.
+- **These LLM numbers are outdated:** they are from `gpt-4o-mini`, which OpenAI retires on 2027-01-14. The default is now `gpt-6-luna`, and quoted history is stripped before the model call. Neither change has been evaluated yet.
 - **Test (prior run):** `reports/test_report.json` reflects an earlier synthetic test set (before fixing train/test template leakage); it includes fr-test-014 `product_area general!=web_app` and ~$0.0258 cost. After regenerating disjoint train/test templates the LLM test split was **not re-evaluated** here (requires API key/calls); re-run `python -m src.evaluate --split test` to refresh.
 - **Cost/latency (approx., dev/holdout):** dev ~$0.0130 (78.6k in / 2.1k out tokens), holdout ~$0.0052.
 - **Interpretation:** deterministic escalation stayed 100% (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.

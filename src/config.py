@@ -8,15 +8,17 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
-CHAT_MODEL = os.getenv("TRIAGE_CHAT_MODEL", "gpt-4o-mini")
+CHAT_MODEL = os.getenv("TRIAGE_CHAT_MODEL", "gpt-6-luna")
 # Verify all configured rates against the provider's current pricing page before reporting cost.
 CHAT_INPUT_USD_PER_1M_TOKENS = float(
-    os.getenv("CHAT_INPUT_USD_PER_1M_TOKENS", "0.15")
+    os.getenv("CHAT_INPUT_USD_PER_1M_TOKENS", "0.10")
 )
 CHAT_OUTPUT_USD_PER_1M_TOKENS = float(
-    os.getenv("CHAT_OUTPUT_USD_PER_1M_TOKENS", "0.60")
+    os.getenv("CHAT_OUTPUT_USD_PER_1M_TOKENS", "0.50")
 )
-EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "fake")
+EMBEDDING_PROVIDER = os.getenv("EMBEDDING_PROVIDER", "local")
+# Fake vectors carry no meaning, so the API refuses them unless a demo opts in.
+ALLOW_FAKE_EMBEDDINGS = os.getenv("ALLOW_FAKE_EMBEDDINGS", "").lower() in {"1", "true", "yes"}
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-3-small")
 EMBEDDING_VECTOR_SIZE = int(os.getenv("EMBEDDING_VECTOR_SIZE", "1536"))
 LARGE_EMBEDDING_MODEL = os.getenv(
@@ -34,14 +36,17 @@ QDRANT_PATH = os.getenv("QDRANT_PATH", str(PROJECT_ROOT / "storage" / "qdrant"))
 QDRANT_COLLECTION = os.getenv("QDRANT_COLLECTION", "nimbus_kb")
 VECTOR_STORE = os.getenv("VECTOR_STORE", "qdrant")
 CHAT_FALLBACK_MODELS = tuple(
-    value.strip() for value in os.getenv("CHAT_FALLBACK_MODELS", "").split(",") if value.strip()
+    value.strip() for value in os.getenv("CHAT_FALLBACK_MODELS", "gpt-5.4-mini").split(",") if value.strip()
 )
 LLM_CACHE_PATH = os.getenv("LLM_CACHE_PATH", str(PROJECT_ROOT / "storage" / "llm_cache.sqlite3"))
 LLM_MAX_ATTEMPTS_PER_MODEL = int(os.getenv("LLM_MAX_ATTEMPTS_PER_MODEL", "2"))
 LLM_TOTAL_TIME_BUDGET_SECONDS = float(os.getenv("LLM_TOTAL_TIME_BUDGET_SECONDS", "30"))
+LLM_REQUEST_TIMEOUT_SECONDS = float(os.getenv("LLM_REQUEST_TIMEOUT_SECONDS", "10"))
 BATCH_CONCURRENCY = int(os.getenv("BATCH_CONCURRENCY", "4"))
 API_KEY = os.getenv("API_KEY")
-MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "16384"))
+# The request limit must fit a base64 screenshot, which is a third larger than the file.
+MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "3000000"))
+MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", "2000000"))
 CHUNK_SIZE = int(os.getenv("CHUNK_SIZE", "600"))
 CHUNK_OVERLAP = int(os.getenv("CHUNK_OVERLAP", "100"))
 # Verify this rate against the provider's current pricing page before reporting cost.

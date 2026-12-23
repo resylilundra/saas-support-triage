@@ -119,6 +119,11 @@ class QdrantVectorStore:
                     )
                 ]
             )
+        if self._client.count(self.collection_name).count == 0:
+            raise RuntimeError(
+                "The knowledge base index is empty. Build it with: "
+                "python -m scripts.index_kb"
+            )
         response = self._client.query_points(
             collection_name=self.collection_name,
             query=list(vector),

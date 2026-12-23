@@ -1,4 +1,6 @@
+import base64
 import json
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -8,6 +10,7 @@ from src.llm_client import Extraction
 from src.rag.answer import AnswerGenerator
 from src.rag.retrieve import RetrievalResult, RetrievedChunk
 from src.triage import TriagePipeline
+from src.vision import VisionObservation
 
 
 class FakeExtractor:
@@ -298,3 +301,78 @@ def test_provider_outage_returns_503_without_leaking_details(route, error):
     assert response.status_code == 503
     assert type(error).__name__ in response.json()["detail"]
     assert "sk-fragment" not in response.text
+
+
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\nrest").decode()
+
+
+class RecordingVision:
+    def __init__(self):
+        self.paths = []
+
+    def extract(self, image_path):
+        assert Path(image_path).read_bytes().startswith(b"\x89PNG")
+        self.paths.append(Path(image_path))
+        return VisionObservation("Error 429", "API", True)
+
+
+def vision_client(vision):
+    from api.main import create_app
+
+    return TestClient(
+        create_app(
+            triage_pipeline=TriagePipeline(FakeExtractor(), vision_extractor=vision),
+            retriever=FakeRetriever(),
+            answerer=AnswerGenerator(FakeAnswerExtractor()),
+            api_key="",
+        )
+    )
+
+
+@pytest.mark.parametrize("route", ["/triage", "/answer"])
+def test_screenshot_is_read_and_then_deleted(route):
+    vision = RecordingVision()
+    response = vision_client(vision).post(
+        route,
+        json={"id": "t", "subject": "API fails", "body": "Help", "image_base64": PNG},
+    )
+
+    assert response.status_code == 200
+    assert len(vision.paths) == 1
+    assert not vision.paths[0].exists()
+
+
+@pytest.mark.parametrize(
+    "image", ["not base64!", base64.b64encode(b"GIF89a").decode()]
+)
+def test_invalid_screenshot_is_rejected_but_never_hides_an_incident(image):
+    client = vision_client(RecordingVision())
+    ticket = {"id": "t", "subject": "Help", "image_base64": image}
+
+    rejected = client.post("/triage", json={**ticket, "body": "Export fails."})
+    incident = client.post("/triage", json={**ticket, "body": "Nobody can log in."})
+
+    assert rejected.status_code == 422
+    assert incident.status_code == 200
+    assert incident.json()["send_to_oncall"] is True
+
+
+def test_oversized_screenshot_is_rejected(monkeypatch):
+    monkeypatch.setattr("api.main.config.MAX_IMAGE_BYTES", 5)
+
+    response = vision_client(RecordingVision()).post(
+        "/triage",
+        json={"id": "t", "subject": "Help", "body": "Export", "image_base64": PNG},
+    )
+
+    assert response.status_code == 422
+
+
+def test_api_refuses_fake_embeddings_unless_allowed(monkeypatch):
+    from api import main
+
+    monkeypatch.setattr(main.config, "EMBEDDING_PROVIDER", "fake")
+    monkeypatch.setattr(main.config, "ALLOW_FAKE_EMBEDDINGS", False)
+
+    with pytest.raises(RuntimeError, match="ALLOW_FAKE_EMBEDDINGS"):
+        main._default_dependencies()

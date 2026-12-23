@@ -15,12 +15,12 @@ lint:
 check: lint test
 
 index-kb:
-	$(PYTHON) -m scripts.index_kb --provider fake
+	$(PYTHON) -m scripts.index_kb
 
 index: index-kb
 
 setup:
-	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements.txt -r requirements-experiments.txt
 
 demo: index
 	$(PYTHON) -m src.evaluate_screenshots --provider fake

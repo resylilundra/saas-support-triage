@@ -3,6 +3,7 @@ FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     QDRANT_PATH=/app/storage/qdrant \
+    EMBEDDING_PROVIDER=openai \
     PORT=8000
 
 WORKDIR /app

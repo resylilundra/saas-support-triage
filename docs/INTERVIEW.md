@@ -58,7 +58,7 @@ separately approved deployment.
 ## Honest limitations to disclose
 
 - The corpora and labels are synthetic; hard-ticket labels are unreviewed.
-- The default fake embedding provider tests plumbing, not semantic quality.
+- The fake embedding provider tests plumbing, not semantic quality; local embeddings are the default.
 - Summary quality is not scored by the supplied classification labels.
 - Live model scores and cost are single-run results, not a production
   benchmark.

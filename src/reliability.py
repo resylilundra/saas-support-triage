@@ -11,6 +11,8 @@ import time
 from pathlib import Path
 from typing import Sequence
 
+from openai import APIConnectionError
+
 from . import config
 from .llm_client import Extraction, Extractor, LLMExtractor
 
@@ -66,7 +68,7 @@ class ResponseCache:
 
 def _is_transient(error: Exception) -> bool:
     status = getattr(error, "status_code", None)
-    return isinstance(error, (TimeoutError, ConnectionError)) or status == 429 or (isinstance(status, int) and status >= 500)
+    return isinstance(error, (TimeoutError, ConnectionError, APIConnectionError)) or status == 429 or (isinstance(status, int) and status >= 500)
 
 
 class CachedFallbackExtractor:
@@ -83,6 +85,7 @@ class CachedFallbackExtractor:
         if not extractors:
             raise ValueError("At least one extractor is required.")
         self.extractors = list(extractors)
+        self.model = self.extractors[0][0]
         self.cache = cache
         self.max_attempts_per_model = max_attempts_per_model
         self.total_time_budget_seconds = total_time_budget_seconds
@@ -111,6 +114,8 @@ class CachedFallbackExtractor:
                     return result
                 except Exception as error:
                     last_error = error
+                    if getattr(error, "status_code", None) == 404:
+                        break  # The model was retired or is unavailable to this key.
                     if not _is_transient(error):
                         raise
                     if attempt + 1 < self.max_attempts_per_model:
@@ -123,9 +128,10 @@ class CachedFallbackExtractor:
 def default_extractor(*, system_prompt: str | None = None) -> CachedFallbackExtractor:
     """Build the configured model chain used by application entry points."""
     models = (config.CHAT_MODEL, *config.CHAT_FALLBACK_MODELS)
+    # This wrapper owns retries, so the SDK must not add its own on top.
     kwargs = {"system_prompt": system_prompt} if system_prompt else {}
     return CachedFallbackExtractor(
-        [(model, LLMExtractor(model=model, **kwargs)) for model in models],
+        [(model, LLMExtractor(model=model, max_retries=0, **kwargs)) for model in models],
         cache=ResponseCache(config.LLM_CACHE_PATH),
         max_attempts_per_model=config.LLM_MAX_ATTEMPTS_PER_MODEL,
         total_time_budget_seconds=config.LLM_TOTAL_TIME_BUDGET_SECONDS,

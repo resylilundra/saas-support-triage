@@ -1,9 +1,11 @@
 import asyncio
 
+import httpx
+import openai
 import pytest
 
 from src.batch import run_batch
-from src.factories import make_embedder
+from src.factories import collection_name, make_embedder, make_vector_store
 from src.llm_client import Extraction
 from src.reliability import CachedFallbackExtractor, ResponseCache
 from src.triage import TriagePipeline
@@ -110,3 +112,45 @@ def test_schema_feedback_advances_to_fallback_model(tmp_path):
     assert result.issue_type == "bug"
     assert primary.calls == 1
     assert fallback.calls == 1
+
+
+REQUEST = httpx.Request("POST", "https://example.invalid")
+
+
+@pytest.mark.parametrize(
+    ("error", "primary_calls"),
+    [
+        (openai.APIConnectionError(request=REQUEST), 2),
+        (openai.APITimeoutError(request=REQUEST), 2),
+        (
+            openai.NotFoundError(
+                "model retired", response=httpx.Response(404, request=REQUEST), body=None
+            ),
+            1,
+        ),
+    ],
+)
+def test_backup_model_takes_over_on_real_sdk_errors(tmp_path, error, primary_calls):
+    primary = FakeExtractor(error)
+    fallback = FakeExtractor(Extraction("{}", 2, 1))
+    extractor = CachedFallbackExtractor(
+        [("primary", primary), ("fallback", fallback)],
+        cache=ResponseCache(tmp_path / "cache.sqlite3"),
+    )
+
+    assert extractor.extract("subject", "body").model == "fallback"
+    assert primary.calls == primary_calls
+
+
+def test_each_embedding_model_gets_its_own_collection():
+    names = {collection_name(make_embedder(name)) for name in ("fake", "local", "openai")}
+
+    assert len(names) == 3
+
+
+def test_searching_an_empty_index_is_an_error():
+    embedder = make_embedder("fake")
+    store = make_vector_store(embedder, location=":memory:")
+
+    with pytest.raises(RuntimeError, match="index_kb"):
+        store.search([0.0] * embedder.vector_size, limit=1)

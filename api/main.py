@@ -2,10 +2,16 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hmac
 import logging
+import tempfile
 import time
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -14,11 +20,13 @@ from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field
 
 from src import config
+from src.escalation import check_escalation
 from src.factories import make_embedder, make_vector_store
 from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
 from src.rag.retrieve import Retriever
 from src.triage import TriagePipeline
 from src.structured_logging import configure_json_logging, ticket_metadata
+from src.vision import OpenAIVisionExtractor
 
 
 LOGGER = logging.getLogger(__name__)
@@ -33,6 +41,9 @@ class TicketRequest(BaseModel):
     id: str = Field(min_length=1, max_length=128)
     subject: str = Field(min_length=1, max_length=1000)
     body: str = Field(max_length=12000)
+    image_base64: str | None = Field(
+        default=None, description="Optional PNG or JPEG screenshot, base64-encoded."
+    )
 
 
 class TriageResponse(BaseModel):
@@ -67,8 +78,51 @@ class AnswerResponse(BaseModel):
     embedding_cost_usd: float
 
 
+IMAGE_SIGNATURES = {b"\x89PNG\r\n\x1a\n": ".png", b"\xff\xd8\xff": ".jpg"}
+
+
+def _decode_image(encoded: str) -> tuple[bytes, str]:
+    """Return image bytes and a suffix taken from the content, not from the client."""
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (binascii.Error, ValueError) as error:
+        raise ValueError("image_base64 is not valid base64.") from error
+    if len(content) > config.MAX_IMAGE_BYTES:
+        raise ValueError(f"The image exceeds {config.MAX_IMAGE_BYTES} bytes.")
+    for signature, suffix in IMAGE_SIGNATURES.items():
+        if content.startswith(signature):
+            return content, suffix
+    raise ValueError("The image must be a PNG or JPEG file.")
+
+
+@contextmanager
+def _pipeline_ticket(ticket: TicketRequest) -> Iterator[dict[str, Any]]:
+    """Yield a pipeline ticket, keeping any screenshot on disk only for the request."""
+    data = ticket.model_dump(exclude={"image_base64"})
+    if ticket.image_base64 is None:
+        yield data
+        return
+    try:
+        content, suffix = _decode_image(ticket.image_base64)
+    except ValueError as error:
+        # A broken attachment must not hide an incident from on-call.
+        if check_escalation(f"{ticket.subject}\n{ticket.body}").escalate:
+            yield data
+            return
+        raise HTTPException(status_code=422, detail=str(error)) from error
+    with tempfile.TemporaryDirectory(prefix="nimbus-") as directory:
+        path = Path(directory) / f"screenshot{suffix}"
+        path.write_bytes(content)
+        yield {**data, "image_path": str(path)}
+
+
 def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]:
-    triage_pipeline = TriagePipeline()
+    if config.EMBEDDING_PROVIDER == "fake" and not config.ALLOW_FAKE_EMBEDDINGS:
+        raise RuntimeError(
+            "EMBEDDING_PROVIDER=fake returns meaningless search results. Use local or "
+            "openai, or set ALLOW_FAKE_EMBEDDINGS=true for an offline demo."
+        )
+    triage_pipeline = TriagePipeline(vision_extractor=OpenAIVisionExtractor())
     embedder = make_embedder()
     store = make_vector_store(embedder)
     return triage_pipeline, Retriever(embedder, store), AnswerGenerator()
@@ -105,6 +159,15 @@ def create_app(
 
     @app.middleware("http")
     async def enforce_request_controls(request: Request, call_next: Any) -> Any:
+        if request.url.path != "/health" and required_api_key:
+            provided = request.headers.get("X-API-Key", "")
+            if not hmac.compare_digest(
+                provided.encode("utf-8"), required_api_key.encode("utf-8")
+            ):
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "A valid X-API-Key header is required."},
+                )
         content_length = request.headers.get("content-length")
         if content_length is not None:
             normalized_length = content_length.strip()
@@ -128,15 +191,6 @@ def create_app(
                     "detail": "Request body exceeds the configured size limit."
                 },
             )
-        if request.url.path != "/health" and required_api_key:
-            provided = request.headers.get("X-API-Key", "")
-            if not hmac.compare_digest(
-                provided.encode("utf-8"), required_api_key.encode("utf-8")
-            ):
-                return JSONResponse(
-                    status_code=401,
-                    content={"detail": "A valid X-API-Key header is required."},
-                )
         return await call_next(request)
 
     @app.get("/health")
@@ -148,9 +202,8 @@ def create_app(
         started = time.perf_counter()
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
         try:
-            result = request.app.state.triage_pipeline.triage(
-                ticket.model_dump()
-            )
+            with _pipeline_ticket(ticket) as data:
+                result = request.app.state.triage_pipeline.triage(data)
         except ValueError as error:
             raise HTTPException(
                 status_code=502,
@@ -187,12 +240,13 @@ def create_app(
     @app.post("/answer", response_model=AnswerResponse)
     def answer(ticket: TicketRequest, request: Request) -> dict[str, Any]:
         try:
-            result: TriageAnswerResult = triage_and_answer(
-                ticket.model_dump(),
-                triage_pipeline=request.app.state.triage_pipeline,
-                retriever=request.app.state.retriever,
-                answerer=request.app.state.answerer,
-            )
+            with _pipeline_ticket(ticket) as data:
+                result: TriageAnswerResult = triage_and_answer(
+                    data,
+                    triage_pipeline=request.app.state.triage_pipeline,
+                    retriever=request.app.state.retriever,
+                    answerer=request.app.state.answerer,
+                )
         except ValueError as error:
             raise HTTPException(
                 status_code=502,

@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
-from .config import CHAT_MODEL
+from .config import CHAT_MODEL, LLM_REQUEST_TIMEOUT_SECONDS
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 POLICY = (PROJECT_ROOT / "data" / "triage_policy.md").read_text(encoding="utf-8")
@@ -54,6 +54,19 @@ class Extraction:
     fallback_used: bool = False
 
 
+def sampling_options(model: str) -> dict[str, Any]:
+    """Return the least random settings the model accepts.
+
+    Reasoning is switched off where that is documented: labels are short and
+    rule-based. Other GPT-5/6 models may reject both settings, so send neither.
+    """
+    if model in {"gpt-6-luna", "gpt-5.4-mini"}:
+        return {"reasoning_effort": "none"}
+    if model.startswith(("gpt-5", "gpt-6")):
+        return {}
+    return {"temperature": 0}
+
+
 class Extractor(Protocol):
     def extract(
         self, subject: str, body: str, *, feedback: str | None = None
@@ -73,8 +86,10 @@ class LLMExtractor:
         system_prompt: str = SYSTEM_PROMPT,
         api_key: str | None = None,
         client_factory: ClientFactory | None = None,
+        max_retries: int = 2,
     ) -> None:
         self.model = model
+        self.max_retries = max_retries
         self.system_prompt = system_prompt
         self._api_key = api_key
         self._client_factory = client_factory
@@ -101,7 +116,11 @@ class LLMExtractor:
                 "OPENAI_API_KEY is missing. Export it or add it to your .env file."
             )
 
-        self._client = factory(api_key=api_key)
+        self._client = factory(
+            api_key=api_key,
+            timeout=LLM_REQUEST_TIMEOUT_SECONDS,
+            max_retries=self.max_retries,
+        )
         return self._client
 
     def extract(
@@ -120,7 +139,7 @@ class LLMExtractor:
             )
         response = client.chat.completions.create(
             model=self.model,
-            temperature=0,
+            **sampling_options(self.model),
             response_format={"type": "json_object"},
             messages=[
                 {"role": "system", "content": self.system_prompt},

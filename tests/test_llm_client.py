@@ -35,7 +35,7 @@ def make_client_factory(completions):
     client = SimpleNamespace(chat=SimpleNamespace(completions=completions))
 
     def factory(**kwargs):
-        assert set(kwargs) == {"api_key"}
+        assert set(kwargs) == {"api_key", "timeout", "max_retries"}
         return client
 
     return factory
@@ -146,3 +146,17 @@ def test_extractor_does_not_hide_api_errors(monkeypatch):
 
     with pytest.raises(RuntimeError, match="API unavailable"):
         extractor.extract("s", "b")
+
+
+def test_reasoning_models_get_no_temperature():
+    completions = FakeCompletions(payload=json.dumps(VALID_FIELDS))
+    extractor = llm_client.LLMExtractor(
+        model="gpt-6-luna",
+        api_key="test-key",
+        client_factory=make_client_factory(completions),
+    )
+
+    extractor.extract("s", "b")
+
+    assert completions.request["reasoning_effort"] == "none"
+    assert "temperature" not in completions.request

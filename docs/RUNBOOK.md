@@ -38,10 +38,10 @@ If GNU Make is installed, `make check` runs both. On Windows, use
 
 ## Offline RAG/API walkthrough
 
-1. Index the synthetic KB with the deterministic fake embedder:
+1. Index the synthetic KB with the configured embeddings (local by default):
 
    ```bash
-   python -m scripts.index_kb --provider fake
+   python -m scripts.index_kb
    ```
 
 2. Start the API:
@@ -53,8 +53,8 @@ If GNU Make is installed, `make check` runs both. On Windows, use
 3. Check `http://127.0.0.1:8000/health` and browse the OpenAPI page at
    `http://127.0.0.1:8000/docs`.
 
-The fake embedder makes retrieval deterministic for demonstrations and tests;
-it does not provide semantic search quality. To call triage or answer routes,
+The fake embedder is for tests; the API refuses to start with it unless
+`ALLOW_FAKE_EMBEDDINGS=true`. To call triage or answer routes,
 configure a valid `OPENAI_API_KEY`. For retrieval, select an embedding
 provider in `.env`, index with that same provider/model/vector size, and
 preserve the resulting Qdrant path. Never commit `.env` or paste secrets into

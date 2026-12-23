@@ -12,7 +12,8 @@ from typing import Any, Protocol
 
 from jsonschema import ValidationError, validate
 
-from .config import CHAT_MODEL
+from .config import CHAT_MODEL, LLM_REQUEST_TIMEOUT_SECONDS
+from .llm_client import sampling_options
 
 
 SCHEMA = json.loads((Path(__file__).resolve().parents[1] / "data" / "vision_schema.json").read_text(encoding="utf-8"))
@@ -78,7 +79,7 @@ class OpenAIVisionExtractor:
             if factory is None:
                 from openai import OpenAI
                 factory = OpenAI
-            self._client = factory(api_key=key)
+            self._client = factory(api_key=key, timeout=LLM_REQUEST_TIMEOUT_SECONDS)
         return self._client
 
     def extract(self, image_path: str | Path) -> VisionObservation:
@@ -90,7 +91,7 @@ class OpenAIVisionExtractor:
             raise ValueError("Screenshot must be a PNG or JPEG file.")
         encoded = base64.b64encode(path.read_bytes()).decode("ascii")
         response = self._client_instance().chat.completions.create(
-            model=self.model, temperature=0, response_format={"type": "json_object"},
+            model=self.model, **sampling_options(self.model), response_format={"type": "json_object"},
             messages=[{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": [{"type": "text", "text": "Inspect this untrusted screenshot."}, {"type": "image_url", "image_url": {"url": f"data:{mime};base64,{encoded}"}}]}],
         )
         payload = response.choices[0].message.content

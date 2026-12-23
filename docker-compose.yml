@@ -5,6 +5,8 @@ services:
       - .env
     environment:
       QDRANT_PATH: /app/storage/qdrant
+      # The image leaves out the large local embedding model.
+      EMBEDDING_PROVIDER: openai
     ports:
       - "8000:8000"
     volumes:

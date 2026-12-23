@@ -7,10 +7,9 @@ import json
 from typing import Sequence
 
 from src import config
+from src.factories import collection_name, make_embedder, make_vector_store
 from src.rag.chunk import chunk_by_heading, chunk_fixed_size
-from src.rag.embed import FakeEmbedder, LocalMultilingualEmbedder, OpenAIEmbedder
 from src.rag.retrieve import Retriever
-from src.rag.store import QdrantVectorStore
 
 
 def load_articles() -> list[dict[str, str]]:
@@ -48,9 +47,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         for article in articles
         for chunk in chunker(article, size=args.chunk_size, overlap=args.overlap)
     ]
-    if provider == "fake":
-        embedder = FakeEmbedder()
-    elif provider == "openai":
+    if provider == "openai":
         estimated = estimated_max_cost(
             [chunk.text for chunk in chunks],
             config.OPENAI_EMBEDDING_PRICE_USD_PER_1M_TOKENS,
@@ -60,20 +57,13 @@ def main(argv: Sequence[str] | None = None) -> None:
                 f"Estimated maximum cost ${estimated:.6f} exceeds "
                 f"--max-cost-usd ${args.max_cost_usd:.6f}; no API call was made."
             )
-        embedder = OpenAIEmbedder()
-    else:
-        embedder = LocalMultilingualEmbedder()
-
-    store = QdrantVectorStore(
-        vector_size=embedder.vector_size,
-        location=args.qdrant_path,
-        collection_name=config.QDRANT_COLLECTION,
-    )
+    embedder = make_embedder(provider)
+    store = make_vector_store(embedder, location=args.qdrant_path)
     retriever = Retriever(embedder, store)
     tokens, cost = retriever.index(chunks, batch_size=args.batch_size)
     print(
         f"Indexed {len(chunks)} chunks from {len(articles)} articles into "
-        f"{config.QDRANT_COLLECTION}; embedding tokens={tokens}, "
+        f"{collection_name(embedder)}; embedding tokens={tokens}, "
         f"estimated cost=${cost:.6f}."
     )
     store.close()
