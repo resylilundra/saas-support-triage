@@ -25,9 +25,9 @@ infrastructure is configured by the project.
   Mount durable storage and run one API replica against that path. Do not
   share the embedded database across concurrent replicas; a remote Qdrant
   deployment requires a separately implemented and tested store adapter.
-- The default embedding provider is `fake`, which is deterministic test/demo
-  plumbing, not semantic retrieval. Select a production embedding provider
-  and re-index before serving answers.
+- The default embedding provider is `local`; the Docker image uses `openai` to
+  stay small. The API refuses `fake`, which is for tests only, unless
+  `ALLOW_FAKE_EMBEDDINGS=true`. Re-index after changing provider.
 - Synthetic data and tests do not establish readiness for real customer
   content. Before handling real tickets, review privacy, retention, access,
   incident-response, and model-provider data handling requirements.

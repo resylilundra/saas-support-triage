@@ -18,7 +18,7 @@ from .llm_client import Extraction, Extractor, LLMExtractor
 
 
 LOGGER = logging.getLogger(__name__)
-PROMPT_VERSION = "2"
+PROMPT_VERSION = "3"
 SCHEMA_VERSION = "1"
 
 

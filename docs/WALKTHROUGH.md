@@ -422,7 +422,7 @@ external rate limit are required abuse controls before public sharing.
 - The optional API key is a simple shared-secret control, not a replacement
   for production identity, authorization, TLS termination, or rate limiting.
 - The default application uses OpenAI for triage/answer generation, while the
-  default embedding provider is fake; configure and index with a matching
+  default embedding provider is local (OpenAI in Docker); configure and index with a matching
   real embedding provider before relying on retrieval quality.
 - The container build was not locally verified because the Docker daemon was
   unavailable; CI is configured to perform that build on GitHub Actions.

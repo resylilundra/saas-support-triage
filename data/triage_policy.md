@@ -39,6 +39,9 @@ Disambiguation rules:
   asking how to use an existing setting is `other`.
 - A follow-up that only confirms an issue is resolved and needs no action is
   `other`, not `bug`.
+- Ruling out an outage does not resolve a report. If the sender says the service
+  is up but something still fails on their own device or browser, it is a `bug`
+  with `normal` priority, even if they plan to try a workaround.
 
 ## Product areas
 
@@ -88,6 +91,8 @@ send a ticket to the on-call engineer even when the model returns `normal`.
   invoice is a concrete billing problem (`normal`), not `low`. `low` is for
   how-to questions, preferences, feature requests, and resolved issues.
 - A service-wide outage is `urgent`; a single-user fault is `normal`.
+- "Many users" includes all users of one customer: an active failure that blocks
+  a customer's whole team or production integration is `urgent`.
 
 ## Language
 

@@ -263,19 +263,22 @@ run once; repeating it requires `--allow-rerun` and marks it as burned. The
 judge-label CSV is created with blank human labels; only fill those labels
 after manually reviewing the examples.
 
-| Field | Dev 40 (in-sample) | Holdout 16 (untouched) | Test 80 (synthetic, prior run) |
+Results for `gpt-6-luna`, run on 2026-12-23:
+
+| Field | Dev 40 (tuned on) | Holdout 16 (locked) | Test 80 (locked, template-based) |
 |---|---:|---:|---:|
 | Language | 100.0% | 100.0% | 100.0% |
-| Issue type | 100.0% (40/40) | 100.0% | 100.0% |
+| Issue type | 100.0% | 100.0% | 100.0% |
 | Priority | 100.0% | 100.0% | 100.0% |
-| Product area | 97.5% (39/40) | 100.0% | 98.8% (79/80) |
+| Product area | 100.0% | 100.0% | 100.0% |
 | Escalation | 100.0% | 100.0% | 100.0% |
+| 95% interval per field | 91.2-100% | 80.6-100% | 95.4-100% |
 
-- **Dev mismatch:** t40 `product_area general!=web_app`.
-- **Dev label correction:** t06 (a whole team unable to sign in) was labeled `login`/`authentication`, contradicting the policy's scope rule. The gold label is now `bug`/`web_app`, which is what the model had predicted; the dev column is the original run re-scored (previously 97.5% issue type, 95.0% product area).
-- **These LLM numbers are outdated:** they are from `gpt-4o-mini`, which OpenAI retires on 2027-01-14. The default is now `gpt-6-luna`, and quoted history is stripped before the model call. Neither change has been evaluated yet.
-- **Test (prior run):** `reports/test_report.json` reflects an earlier synthetic test set (before fixing train/test template leakage); it includes fr-test-014 `product_area general!=web_app` and ~$0.0258 cost. After regenerating disjoint train/test templates the LLM test split was **not re-evaluated** here (requires API key/calls); re-run `python -m src.evaluate --split test` to refresh.
-- **Cost/latency (approx., dev/holdout):** dev ~$0.0130 (78.6k in / 2.1k out tokens), holdout ~$0.0052.
+- **What 100% means here:** the tickets are synthetic, short, and written to follow the policy, so they are easier than real support mail. Do not read this as 100% accuracy on real tickets.
+- **Before tuning:** the first dev run scored 95.0% on issue type (38/40) and 92.5% on priority (37/40). Three tickets exposed two gaps in `data/triage_policy.md`: "it is not an outage" reports that still describe a fault, and whether one customer's blocked users count as many. After clarifying both rules, two dev runs scored 100%.
+- **Locked splits:** holdout and test were each run once with the final prompt, and nothing was changed afterwards. The holdout had also been scored once with an earlier model.
+- **Dev label correction:** t06 (a whole team unable to sign in) was labeled `login`/`authentication`, contradicting the policy's scope rule. The gold label is now `bug`/`web_app`.
+- **Cost and speed:** about $0.0002 and 1.3 seconds per ticket. The full 80-ticket test cost $0.018.
 - **Interpretation:** deterministic escalation stayed 100% (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.
 
 ## Scikit-learn baseline
