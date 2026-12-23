@@ -20,6 +20,7 @@ from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field
 
 from src import config
+from src.alerts import OnCallAlerter, default_alerter
 from src.escalation import check_escalation
 from src.factories import make_embedder, make_vector_store
 from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
@@ -63,6 +64,7 @@ class TriageResponse(BaseModel):
     prompt_tokens: int
     completion_tokens: int
     extraction_error: str | None = None
+    alert_status: str | None = None
 
 
 class AnswerResponse(BaseModel):
@@ -81,6 +83,7 @@ class AnswerResponse(BaseModel):
     quality_check: str
     quality_reason: str | None
     rewrites: int
+    alert_status: str
 
 
 IMAGE_SIGNATURES = {b"\x89PNG\r\n\x1a\n": ".png", b"\xff\xd8\xff": ".jpg"}
@@ -138,6 +141,7 @@ def create_app(
     triage_pipeline: TriagePipeline | None = None,
     retriever: Retriever | None = None,
     answerer: AnswerGenerator | QualityControlledAnswerer | None = None,
+    alerter: OnCallAlerter | None = None,
     api_key: str | None = None,
     max_request_bytes: int = config.MAX_REQUEST_BYTES,
 ) -> FastAPI:
@@ -160,6 +164,7 @@ def create_app(
     app.state.triage_pipeline = triage_pipeline
     app.state.retriever = retriever
     app.state.answerer = answerer
+    app.state.alerter = alerter if alerter is not None else default_alerter()
     required_api_key = config.API_KEY if api_key is None else api_key
 
     @app.middleware("http")
@@ -206,6 +211,10 @@ def create_app(
     def triage(ticket: TicketRequest, request: Request) -> dict[str, Any]:
         started = time.perf_counter()
         request_id = request.headers.get("X-Request-ID", str(uuid.uuid4()))
+        # Alert first: a slow or failing model must not delay on-call.
+        alert_status = request.app.state.alerter.alert_if_needed(
+            ticket.id, ticket.subject, ticket.body
+        )
         try:
             with _pipeline_ticket(ticket) as data:
                 result = request.app.state.triage_pipeline.triage(data)
@@ -240,10 +249,13 @@ def create_app(
                 **ticket_metadata(ticket.model_dump()),
             },
         )
-        return result.as_dict()
+        return {**result.as_dict(), "alert_status": alert_status}
 
     @app.post("/answer", response_model=AnswerResponse)
     def answer(ticket: TicketRequest, request: Request) -> dict[str, Any]:
+        alert_status = request.app.state.alerter.alert_if_needed(
+            ticket.id, ticket.subject, ticket.body
+        )
         try:
             with _pipeline_ticket(ticket) as data:
                 result: TriageAnswerResult = triage_and_answer(
@@ -268,7 +280,7 @@ def create_app(
                 status_code=503,
                 detail=f"Answer service unavailable: {type(error).__name__}",
             ) from error
-        return result.as_dict()
+        return {**result.as_dict(), "alert_status": alert_status}
 
     return app
 

@@ -47,6 +47,8 @@ LLM_TOTAL_TIME_BUDGET_SECONDS = float(os.getenv("LLM_TOTAL_TIME_BUDGET_SECONDS",
 LLM_REQUEST_TIMEOUT_SECONDS = float(os.getenv("LLM_REQUEST_TIMEOUT_SECONDS", "10"))
 BATCH_CONCURRENCY = int(os.getenv("BATCH_CONCURRENCY", "4"))
 API_KEY = os.getenv("API_KEY")
+# Secret: anyone who has this URL can post to the channel.
+SLACK_WEBHOOK_URL = os.getenv("SLACK_WEBHOOK_URL", "").strip()
 # The request limit must fit a base64 screenshot, which is a third larger than the file.
 MAX_REQUEST_BYTES = int(os.getenv("MAX_REQUEST_BYTES", "3000000"))
 MAX_IMAGE_BYTES = int(os.getenv("MAX_IMAGE_BYTES", "2000000"))

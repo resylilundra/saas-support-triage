@@ -1,7 +1,5 @@
 # Multilingual SaaS Support Triage
 
-LIVE DEMO: <to be added by author>
-
 ## Frozen data policy
 
 The holdout and test splits, plus the train split, are frozen. Their
@@ -176,6 +174,18 @@ Both POST routes accept an optional `image_base64` PNG or JPEG screenshot, up to
 `MAX_IMAGE_BYTES`. It is read by the vision model as untrusted evidence, kept on
 disk only for the request, and never affects routing. An invalid image returns
 422, except on an escalated ticket, where it is ignored.
+
+When a safety rule matches, the API posts an on-call alert to Slack before any
+model call. Set `SLACK_WEBHOOK_URL` to a Slack incoming webhook to enable it. The
+message holds only the rule and ticket ID, never customer text. `alert_status`
+in the response is `sent`, `already_sent` (same ticket within an hour, tracked in
+memory), `failed`, `not_configured`, or `not_needed`. A failed alert is retried
+once and logged as an error, but there is no second channel.
+
+Discord also works: create a channel webhook and add `/slack` to the end of its
+URL. This alert came from a test ticket sent through the API:
+
+![On-call alert in Discord for a service-wide outage](docs/screenshots/discord-alert.png)
 
 If the main model (`gpt-6-luna`) times out, is unreachable, or is retired, or
 returns an invalid response, the next model in `CHAT_FALLBACK_MODELS`

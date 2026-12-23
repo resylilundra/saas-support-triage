@@ -14,7 +14,7 @@ class JsonFormatter(logging.Formatter):
     _fields = (
         "request_id", "model", "tokens_in", "tokens_out", "latency_ms",
         "cost_usd", "cache_hit", "retries", "fallback_used", "outcome",
-        "ticket_hash", "ticket_length", "error_type",
+        "ticket_hash", "ticket_length", "error_type", "alert_status", "escalation_rule",
     )
 
     def format(self, record: logging.LogRecord) -> str:
