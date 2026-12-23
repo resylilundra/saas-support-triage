@@ -376,3 +376,23 @@ def test_api_refuses_fake_embeddings_unless_allowed(monkeypatch):
 
     with pytest.raises(RuntimeError, match="ALLOW_FAKE_EMBEDDINGS"):
         main._default_dependencies()
+
+
+def test_demo_page_is_public_but_the_ticket_routes_stay_protected():
+    client, _ = build_client(api_key="secret")
+
+    page = client.get("/")
+
+    assert page.status_code == 200
+    assert "Send ticket" in page.text
+    assert "default-src 'none'" in page.headers["content-security-policy"]
+    ticket = {"id": "t", "subject": "s", "body": "b"}
+    assert client.post("/answer", json=ticket).status_code == 401
+    assert client.get("/docs").status_code == 401
+
+
+def test_demo_page_never_inserts_untrusted_text_as_html():
+    page = (Path(__file__).resolve().parents[1] / "api/static/index.html").read_text("utf-8")
+
+    for unsafe in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write"):
+        assert unsafe not in page

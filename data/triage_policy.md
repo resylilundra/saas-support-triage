@@ -25,6 +25,10 @@ Disambiguation rules:
   problem is `login`. The same symptom reported for the whole team, all users,
   a whole office/site, or the service itself is an active `bug`/incident, even
   when the visible symptom is "cannot sign in".
+- One person who cannot get into their own account is always `login`, even when
+  they ask it as a how-to question: a forgotten password, an expired reset link,
+  or a lost MFA device. Questions about setting up a sign-in feature while access
+  still works are `other`.
 - Security and data-integrity incidents are `bug`: seeing another customer's
   data, a wrong-account view, or a public/leaked credential is a product fault.
   These are not `other` and not a billing question, even when invoices or
@@ -65,7 +69,9 @@ Choosing an area:
   or multi-user access/sign-in incident is `web_app` (and `issue_type` `bug`).
 - Data visibility, workspace switching, guests, roles, and permissions are
   `admin_console`, regardless of which object happened to be visible.
-- API keys, access tokens, webhooks, and REST/developer issues are `api`.
+- API keys, access tokens, webhooks, and REST/developer issues are `api`. So is
+  any credential exposed in public, including a password: the leak is the
+  subject, not signing in.
 - Plan limits, quotas, storage allowances, invoices, seats, payments, and
   billing-account configuration topics are `billing`, including how-to questions
   labeled `other`.

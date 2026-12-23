@@ -9,3 +9,4 @@ uvicorn==0.52.4
 httpx==0.28.1
 pydantic==2.13.4
 pillow==12.1.0
+python-dotenv==1.1.1

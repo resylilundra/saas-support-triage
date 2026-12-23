@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -35,6 +35,11 @@ LOGGER = logging.getLogger(__name__)
 configure_json_logging(LOGGER)
 # The SDK's errors, and our own time budget, are not RuntimeErrors.
 PROVIDER_ERRORS = (OpenAIError, TimeoutError, ConnectionError)
+
+
+DEMO_PAGE = Path(__file__).resolve().parent / "static" / "index.html"
+# The page itself holds no data, so only the ticket routes need the API key.
+PUBLIC_PATHS = {"/", "/health"}
 
 
 class TicketRequest(BaseModel):
@@ -169,7 +174,7 @@ def create_app(
 
     @app.middleware("http")
     async def enforce_request_controls(request: Request, call_next: Any) -> Any:
-        if request.url.path != "/health" and required_api_key:
+        if request.url.path not in PUBLIC_PATHS and required_api_key:
             provided = request.headers.get("X-API-Key", "")
             if not hmac.compare_digest(
                 provided.encode("utf-8"), required_api_key.encode("utf-8")
@@ -202,6 +207,19 @@ def create_app(
                 },
             )
         return await call_next(request)
+
+    @app.get("/", include_in_schema=False)
+    def demo_page() -> FileResponse:
+        return FileResponse(
+            DEMO_PAGE,
+            headers={
+                "Content-Security-Policy": (
+                    "default-src 'none'; style-src 'unsafe-inline'; "
+                    "script-src 'unsafe-inline'; connect-src 'self'; "
+                    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+                )
+            },
+        )
 
     @app.get("/health")
     def health() -> dict[str, str]:

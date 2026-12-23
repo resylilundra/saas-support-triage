@@ -163,6 +163,23 @@ python -m src.evaluate_screenshots --provider fake
 
 `src.evaluate` options: `--model gpt-6-luna` (default), `--output <path>`. Pricing is set in `src/config.py` for the default model (update it when changing models). Reports are printed and saved as JSON.
 
+## Demo page
+
+Type a ticket, or pick an example, and see every step of the pipeline. With
+`OPENAI_API_KEY` set in `.env`:
+
+```bash
+python -m scripts.index_kb      # once, and again after changing the articles
+python -m uvicorn api.main:app --env-file .env
+```
+
+Then open <http://127.0.0.1:8000>. Each normal ticket makes a few paid model
+calls, costing a small fraction of a cent. The outage example sends a real alert
+if a webhook is configured. The page is for local use: before putting it online,
+set `API_KEY` and add rate limiting.
+
+![Demo page with a German ticket and the approved reply](docs/screenshots/demo-page.png)
+
 ## API and container
 
 The FastAPI app exposes `GET /health`, `POST /triage`, and `POST /answer`.
@@ -287,6 +304,8 @@ Results for `gpt-6-luna`, run on 2026-12-23:
 - **What 100% means here:** the tickets are synthetic, short, and written to follow the policy, so they are easier than real support mail. Do not read this as 100% accuracy on real tickets.
 - **Before tuning:** the first dev run scored 95.0% on issue type (38/40) and 92.5% on priority (37/40). Three tickets exposed two gaps in `data/triage_policy.md`: "it is not an outage" reports that still describe a fault, and whether one customer's blocked users count as many. After clarifying both rules, two dev runs scored 100%.
 - **Locked splits:** holdout and test were each run once with the final prompt, and nothing was changed afterwards. The holdout had also been scored once with an earlier model.
+- **Rules changed after the locked runs:** repeated runs showed that two labels varied for the same ticket: `login` or `other` for a forgotten password, and `api` or `authentication` for a publicly leaked password. Both rules in `data/triage_policy.md` are now explicit. Three further dev runs scored 100%, and 20 repeats of the leaked-password ticket all agreed. Holdout and test were not rerun, so their scores above belong to the previous rules.
+- **One run is not proof:** model labels can differ between runs, so a single 100% can hide an unstable ticket.
 - **Dev label correction:** t06 (a whole team unable to sign in) was labeled `login`/`authentication`, contradicting the policy's scope rule. The gold label is now `bug`/`web_app`.
 - **Cost and speed:** about $0.0002 and 1.3 seconds per ticket. The full 80-ticket test cost $0.018.
 - **Interpretation:** deterministic escalation stayed 100% (safety layer works independently of the LLM). Dev is in-sample and was improved through iteration/taxonomy clarification (earlier runs were lower before fixing ambiguities like how-to-vs-billing intent and multi-user access incidents vs login); holdout reflects the clarified policy on untouched data. Treat results as local runs, not benchmarks.

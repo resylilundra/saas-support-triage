@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nimbus support triage</title>
+<style>
+:root { color-scheme: light; --ink: #17202c; --muted: #54647a; --line: #dbe1e9; --navy: #14304f; --blue: #1b66c9; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: "Segoe UI", system-ui, sans-serif; background: #f3f5f8; color: var(--ink); line-height: 1.5; }
+header { background: var(--navy); color: #fff; padding: 14px 32px; display: flex; flex-wrap: wrap; gap: 4px 24px; justify-content: space-between; align-items: baseline; }
+header h1 { font-size: 20px; }
+header p { font-size: 14px; opacity: .85; }
+main { max-width: 1240px; margin: 0 auto; padding: 24px 16px; display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 24px; align-items: start; }
+section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+h2 { font-size: 16px; color: var(--muted); margin-bottom: 12px; }
+label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 5px; }
+input, textarea { width: 100%; font: inherit; color: inherit; background: #fff; border: 1px solid #8f9db0; border-radius: 6px; padding: 9px 11px; }
+textarea { min-height: 170px; resize: vertical; }
+button { font: inherit; cursor: pointer; border-radius: 6px; }
+button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid #8ab8f5; outline-offset: 1px; }
+#send { margin-top: 16px; background: var(--blue); color: #fff; border: 0; font-weight: 600; padding: 10px 24px; }
+#send:disabled { background: #6f8bb0; cursor: progress; }
+#examples { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; }
+#examples button { background: #e8eef6; color: var(--ink); border: 1px solid #c8d5e6; padding: 5px 11px; font-size: 14px; }
+.row { border-left: 4px solid #c9d2de; padding: 1px 0 1px 14px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.row.ok { border-color: #1f8a5b; } .row.bad { border-color: #c8332b; } .row.person { border-color: #c77a00; }
+.row h3 { font-size: 14px; color: var(--muted); }
+.row p { white-space: pre-wrap; }
+.tag { display: inline-block; background: #e8eef6; border-radius: 5px; padding: 1px 9px; margin: 3px 7px 0 0; }
+.note { font-size: 14px; color: var(--muted); }
+[hidden] { display: none !important; }
+@media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } header { padding: 14px 16px; } textarea { min-height: 110px; } }
+</style>
+</head>
+<body>
+<header><h1>Nimbus support triage</h1><p>Nimbus is a fictional company. Do not enter real customer data.</p></header>
+<main>
+<section>
+  <h2>Customer ticket</h2>
+  <p class="note" id="examples-label">Try an example, or write your own ticket below.</p>
+  <div id="examples" role="group" aria-labelledby="examples-label"></div>
+  <form id="form">
+    <label for="subject">Subject</label>
+    <input id="subject" maxlength="1000" required>
+    <label for="body">Message (English, German, French or Spanish)</label>
+    <textarea id="body" maxlength="12000"></textarea>
+    <div id="key-field" hidden><label for="key">API key for this server</label><input id="key" type="password" autocomplete="off"></div>
+    <button id="send">Send ticket</button>
+  </form>
+</section>
+<section><h2>What the system does</h2><div id="result" aria-live="polite"><p class="note">Choose an example or write a ticket, then send it.</p></div></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const EXAMPLES = [
+  ["Password (German)", "Passwort vergessen", "Hallo, ich habe mein Passwort vergessen. Wie kann ich es zurücksetzen?"],
+  ["Invoice (French)", "Facture", "Où puis-je télécharger mes factures en PDF ?"],
+  ["Integration problem (Spanish)", "Slack", "Nimbus no publica nada en nuestro canal privado de Slack."],
+  ["Outage", "Service down for everyone", "Our whole team cannot access Nimbus."],
+  ["Question we can't answer", "Charity discount", "Do you offer a discount for charities?"],
+];
+const LANGUAGES = {en: "English", de: "German", fr: "French", es: "Spanish"};
+const ALERTS = {
+  sent: "Sent to the on-call channel.",
+  already_sent: "Already sent for this ticket within the last hour.",
+  failed: "Could not be delivered. Contact on-call another way.",
+  not_configured: "Not sent, because no Slack or Discord webhook is set up.",
+};
+const REVIEWS = {
+  passed: ["ok", "Approved the reply."],
+  failed: ["person", "Rejected the reply, so it was withheld."],
+  unavailable: ["person", "Could not check the reply, so it was withheld."],
+  not_run: ["person", "Did not run."],
+};
+const words = value => String(value).replaceAll("_", " ");
+
+// Everything is added as text, never as HTML: tickets and model output are untrusted.
+function add(parent, tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  parent.append(node);
+  return node;
+}
+function row(kind, title, text) {
+  const node = add($("result"), "div", undefined, "row " + kind);
+  add(node, "h3", title);
+  if (text) add(node, "p", text);
+  return node;
+}
+function showResult(data) {
+  if (data.escalation_required) {
+    row("bad", "Safety rules (no AI)", "Incident found: " + words(data.escalation_rule));
+    row("bad", "On-call alert", ALERTS[data.alert_status] ?? words(data.alert_status));
+    row("", "AI reply", "Skipped. A person handles this ticket.");
+    return;
+  }
+  row("ok", "Safety rules (no AI)", "No incident found");
+  const t = data.triage, labels = row("ok", "AI labels");
+  for (const text of [LANGUAGES[t.language] ?? t.language, "type: " + words(t.issue_type), "priority: " + t.priority, "area: " + words(t.product_area)]) add(labels, "span", text, "tag");
+  if (data.draft) {
+    const reply = row("ok", "Drafted reply", data.draft);
+    add(reply, "p", "Source: " + (data.cited_article_ids.join(", ") || "none cited"), "note");
+  } else if (data.quality_check === "no_draft") {
+    row("person", "Drafted reply", "No reply written, because the help articles do not answer this.");
+  }
+  const review = REVIEWS[data.quality_check];
+  if (review) {
+    const node = row(review[0], "Second AI model", review[1]);
+    if (data.quality_reason) add(node, "p", "Reason: " + data.quality_reason, "note");
+  }
+  if (data.needs_human_review) row("person", "Next step", "Handed to a person.");
+}
+function showError(status, detail) {
+  if (status === 401) {
+    $("key-field").hidden = false;
+    $("key").focus();
+    detail = "This server needs an API key. Enter it on the left and send again.";
+  }
+  row("bad", "Something went wrong", typeof detail === "string" ? detail : "The ticket was not accepted. Check the subject and message.");
+}
+function ticketId(text) {
+  // The same text gets the same ID, so sending it twice does not alert twice.
+  let hash = 5381;
+  for (const char of text) hash = (hash * 33 + char.codePointAt(0)) >>> 0;
+  return "web-" + hash.toString(16);
+}
+for (const [name, subject, body] of EXAMPLES) {
+  const button = add($("examples"), "button", name);
+  button.type = "button";
+  button.onclick = () => { $("subject").value = subject; $("body").value = body; };
+}
+$("form").onsubmit = async event => {
+  event.preventDefault();
+  const subject = $("subject").value.trim(), body = $("body").value.trim();
+  const started = performance.now();
+  $("send").disabled = true;
+  $("send").textContent = "Working...";
+  $("result").replaceChildren();
+  const progress = add($("result"), "p", "Checking the ticket...", "note");
+  const slow = setTimeout(() => {
+    progress.textContent = "Still working. The first ticket after a start can take about 30 seconds while the search model loads.";
+  }, 6000);
+  try {
+    const headers = {"Content-Type": "application/json"};
+    if ($("key").value) headers["X-API-Key"] = $("key").value;
+    const response = await fetch("answer", {method: "POST", headers, body: JSON.stringify({id: ticketId(subject + "\n" + body), subject, body})});
+    const data = await response.json().catch(() => ({}));
+    $("result").replaceChildren();
+    if (response.ok) showResult(data);
+    else showError(response.status, data.detail ?? "The server returned an error (" + response.status + ").");
+    const seconds = (performance.now() - started) / 1000;
+    add($("result"), "p", "Finished in " + (seconds < 0.1 ? "less than 0.1" : seconds.toFixed(1)) + " seconds", "note");
+  } catch {
+    $("result").replaceChildren();
+    showError(0, "The server could not be reached. Is it still running?");
+  } finally {
+    clearTimeout(slow);
+    $("send").disabled = false;
+    $("send").textContent = "Send ticket";
+  }
+};
+</script>
+</body>
+</html>
