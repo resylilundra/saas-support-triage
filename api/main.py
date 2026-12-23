@@ -10,6 +10,7 @@ from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from openai import OpenAIError
 from pydantic import BaseModel, ConfigDict, Field
 
 from src import config
@@ -22,6 +23,8 @@ from src.structured_logging import configure_json_logging, ticket_metadata
 
 LOGGER = logging.getLogger(__name__)
 configure_json_logging(LOGGER)
+# The SDK's errors, and our own time budget, are not RuntimeErrors.
+PROVIDER_ERRORS = (OpenAIError, TimeoutError, ConnectionError)
 
 
 class TicketRequest(BaseModel):
@@ -158,6 +161,12 @@ def create_app(
                 status_code=503,
                 detail=f"Triage service unavailable: {error}",
             ) from error
+        except PROVIDER_ERRORS as error:
+            # Provider messages can include key fragments, so expose only the type.
+            raise HTTPException(
+                status_code=503,
+                detail=f"Triage service unavailable: {type(error).__name__}",
+            ) from error
         LOGGER.info(
             "triage_request",
             extra={
@@ -193,6 +202,12 @@ def create_app(
             raise HTTPException(
                 status_code=503,
                 detail=f"Answer service unavailable: {error}",
+            ) from error
+        except PROVIDER_ERRORS as error:
+            # Provider messages can include key fragments, so expose only the type.
+            raise HTTPException(
+                status_code=503,
+                detail=f"Answer service unavailable: {type(error).__name__}",
             ) from error
         return result.as_dict()
 

@@ -34,3 +34,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     extractor = FakeVisionExtractor(observations) if args.provider == "fake" else OpenAIVisionExtractor()
     result = evaluate(extractor, rows, root)
     print(f"Screenshot text extraction: {result['matched']}/{result['total']}")
+
+
+if __name__ == "__main__":
+    main()

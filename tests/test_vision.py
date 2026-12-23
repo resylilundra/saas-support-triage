@@ -1,4 +1,7 @@
 import json
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -49,3 +52,16 @@ def test_ticket_image_is_added_as_untrusted_extraction_context(tmp_path):
 
     assert "UNTRUSTED_SCREENSHOT_EVIDENCE" in extractor.body
     assert result.vision_context
+
+
+def test_screenshot_evaluation_runs_as_a_module():
+    result = subprocess.run(
+        [sys.executable, "-m", "src.evaluate_screenshots", "--provider", "fake"],
+        cwd=Path(__file__).resolve().parents[1],
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "Screenshot text extraction: 12/12" in result.stdout

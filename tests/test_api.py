@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from openai import OpenAIError
 
 from src.llm_client import Extraction
 from src.rag.answer import AnswerGenerator
@@ -282,3 +283,18 @@ def test_triage_failure_without_escalation_is_still_an_error(error, status):
     )
 
     assert response.status_code == status
+
+
+@pytest.mark.parametrize("route", ["/triage", "/answer"])
+@pytest.mark.parametrize(
+    "error", [OpenAIError("secret sk-fragment"), TimeoutError("budget exhausted")]
+)
+def test_provider_outage_returns_503_without_leaking_details(route, error):
+    response = failing_client(error).post(
+        route,
+        json={"id": "t", "subject": "Calendar sync", "body": "Events do not update."},
+    )
+
+    assert response.status_code == 503
+    assert type(error).__name__ in response.json()["detail"]
+    assert "sk-fragment" not in response.text
