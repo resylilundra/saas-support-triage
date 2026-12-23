@@ -60,6 +60,22 @@ def test_extractor_sends_prompt_and_returns_usage(monkeypatch):
     assert "Notifications en double" in messages[1]["content"]
 
 
+def test_extractor_accepts_an_injected_system_prompt(monkeypatch):
+    completions = FakeCompletions(payload=json.dumps(VALID_FIELDS))
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    extractor = llm_client.LLMExtractor(
+        system_prompt="Use a task-specific response contract.",
+        client_factory=make_client_factory(completions),
+    )
+
+    extractor.extract("s", "b")
+
+    assert (
+        completions.request["messages"][0]["content"]
+        == "Use a task-specific response contract."
+    )
+
+
 def test_extractor_includes_validation_feedback(monkeypatch):
     completions = FakeCompletions(payload=json.dumps(VALID_FIELDS))
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
@@ -106,22 +122,27 @@ def test_extractor_rejects_empty_response(monkeypatch):
         extractor.extract("s", "b")
 
 
+def test_extractor_rejects_response_without_choices(monkeypatch):
+    class EmptyChoices:
+        def create(self, **request):
+            return SimpleNamespace(
+                choices=[],
+                usage=SimpleNamespace(prompt_tokens=1, completion_tokens=1),
+            )
+
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    extractor = llm_client.LLMExtractor(
+        client_factory=make_client_factory(EmptyChoices())
+    )
+
+    with pytest.raises(ValueError, match="did not contain a completion"):
+        extractor.extract("s", "b")
+
+
 def test_extractor_does_not_hide_api_errors(monkeypatch):
     completions = FakeCompletions(error=RuntimeError("API unavailable"))
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     extractor = llm_client.LLMExtractor(client_factory=make_client_factory(completions))
 
     with pytest.raises(RuntimeError, match="API unavailable"):
-        extractor.extract("s", "b")
-
-
-def test_extractor_rejects_response_without_choices():
-    completions = SimpleNamespace(
-        create=lambda **request: SimpleNamespace(choices=[], usage=None)
-    )
-    extractor = llm_client.LLMExtractor(
-        api_key="test-key", client_factory=make_client_factory(completions)
-    )
-
-    with pytest.raises(ValueError, match="did not contain a completion"):
         extractor.extract("s", "b")

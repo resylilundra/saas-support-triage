@@ -59,6 +59,31 @@ def test_run_scores_all_fields_and_cost():
     assert report["summary_scored"] is False
 
 
+@pytest.mark.parametrize(
+    ("k", "n", "expected"),
+    [
+        (0, 10, (0.0, 0.0, 0.2776)),
+        (10, 10, (1.0, 0.7224, 1.0)),
+        (5, 10, (0.5, 0.2365, 0.7635)),
+    ],
+)
+def test_wilson_interval(k, n, expected):
+    point, lower, upper = evaluate.wilson_interval(k, n)
+
+    assert point == expected[0]
+    assert lower == pytest.approx(expected[1], abs=0.0002)
+    assert upper == pytest.approx(expected[2], abs=0.0002)
+
+
+def test_wilson_interval_rejects_invalid_counts():
+    with pytest.raises(ValueError, match="k must be between"):
+        evaluate.wilson_interval(-1, 10)
+    with pytest.raises(ValueError, match="k must be between"):
+        evaluate.wilson_interval(11, 10)
+    with pytest.raises(ValueError, match="n must be positive"):
+        evaluate.wilson_interval(0, 0)
+
+
 def test_run_records_mismatches():
     tickets = evaluate.load_jsonl(evaluate.TICKETS_PATH)
     labels = evaluate.load_jsonl(evaluate.LABELS_PATH)
@@ -142,3 +167,17 @@ def test_run_refuses_to_score_failed_extractions():
 
     with pytest.raises(RuntimeError, match="Extraction failed for x"):
         evaluate.run(TriagePipeline(FailingExtractor()), [ticket], [{"id": "x"}])
+
+
+def test_main_refuses_a_live_run_over_the_cost_guard(monkeypatch):
+    monkeypatch.setattr(evaluate, "estimated_max_cost", lambda *args: 2.0)
+
+    with pytest.raises(SystemExit):
+        evaluate.main(["--limit", "1", "--max-cost-usd", "1"])
+
+
+def test_cost_guard_counts_the_system_prompt():
+    tickets = evaluate.load_jsonl(evaluate.TICKETS_PATH)
+
+    # The recorded dev run cost about $0.0130; the bound must not be below it.
+    assert 0.0130 < evaluate.estimated_max_cost(tickets) < 1.0

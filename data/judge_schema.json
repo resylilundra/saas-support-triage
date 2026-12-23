@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GroundednessJudgeResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["groundedness", "reason"],
+  "properties": {
+    "groundedness": {
+      "type": "string",
+      "enum": ["grounded", "partially", "not"]
+    },
+    "reason": {"type": "string", "maxLength": 300}
+  }
+}

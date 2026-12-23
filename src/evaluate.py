@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import json
+import math
 import statistics
 import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Sequence
 
-from .llm_client import DEFAULT_MODEL, LLMExtractor
+from . import config
+from .batch import run_batch
+from .llm_client import DEFAULT_MODEL, SYSTEM_PROMPT, LLMExtractor
 from .triage import TriagePipeline
 
 
@@ -30,6 +34,8 @@ SPLITS = {
 
 INPUT_USD_PER_1M_TOKENS = 0.15
 OUTPUT_USD_PER_1M_TOKENS = 0.60
+# Generous allowance for the five-field JSON response (about 50 tokens in practice).
+COMPLETION_TOKENS_PER_CALL = 500
 
 FIELDS_TO_SCORE = {
     "language": "language",
@@ -38,6 +44,27 @@ FIELDS_TO_SCORE = {
     "product_area": "product_area",
     "escalation_required": "escalation_required",
 }
+
+
+def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float, float]:
+    """Return point estimate and a two-sided Wilson 95% interval."""
+    if n <= 0:
+        raise ValueError("n must be positive.")
+    if k < 0 or k > n:
+        raise ValueError("k must be between 0 and n.")
+
+    point = k / n
+    z_squared = z * z
+    denominator = 1 + z_squared / n
+    center = (point + z_squared / (2 * n)) / denominator
+    margin = z * math.sqrt(
+        (point * (1 - point) / n) + (z_squared / (4 * n * n))
+    ) / denominator
+    return (
+        round(point, 4),
+        round(max(0.0, center - margin), 4),
+        round(min(1.0, center + margin), 4),
+    )
 
 
 def load_jsonl(path: Path) -> list[dict[str, Any]]:
@@ -57,6 +84,24 @@ def _percentile_50(values: Sequence[float]) -> float:
     return statistics.median(ordered)
 
 
+def estimated_max_cost(
+    tickets: Sequence[dict[str, Any]], *, max_validation_retries: int = 2
+) -> float:
+    """Bound a live run before any API request, counting UTF-8 bytes as tokens.
+
+    Every call resends the system prompt, which is far longer than a ticket.
+    """
+    prompt_tokens = sum(
+        len((SYSTEM_PROMPT + ticket["subject"] + ticket["body"]).encode("utf-8"))
+        for ticket in tickets
+    )
+    completion_tokens = len(tickets) * COMPLETION_TOKENS_PER_CALL
+    return (1 + max_validation_retries) * (
+        prompt_tokens * config.CHAT_INPUT_USD_PER_1M_TOKENS
+        + completion_tokens * config.CHAT_OUTPUT_USD_PER_1M_TOKENS
+    ) / 1_000_000
+
+
 def run(
     pipeline: TriagePipeline,
     tickets: Sequence[dict[str, Any]],
@@ -65,6 +110,7 @@ def run(
     split: str = "dev",
     input_usd_per_1m_tokens: float = INPUT_USD_PER_1M_TOKENS,
     output_usd_per_1m_tokens: float = OUTPUT_USD_PER_1M_TOKENS,
+    concurrency: int = 1,
 ) -> dict[str, Any]:
     """Score a pipeline against gold labels and return a JSON-serializable report."""
     labels_by_id = {label["id"]: label for label in labels}
@@ -83,15 +129,33 @@ def run(
     input_tokens = 0
     output_tokens = 0
 
-    for index, ticket in enumerate(tickets, start=1):
+    def triage_one(ticket: dict[str, Any]) -> tuple[Any, float]:
         started_at = time.perf_counter()
         result = pipeline.triage(ticket)
-        latencies_ms.append((time.perf_counter() - started_at) * 1000)
+        latency = (time.perf_counter() - started_at) * 1000
         if result.extraction_error is not None:
             raise RuntimeError(
                 f"Extraction failed for {ticket['id']} ({result.extraction_error}); "
                 "refusing to score missing fields as model answers."
             )
+        return result, latency
+
+    if concurrency > 1:
+        async def worker(ticket: dict[str, Any]) -> tuple[Any, float]:
+            return await asyncio.to_thread(triage_one, ticket)
+
+        batch = asyncio.run(run_batch(tickets, worker, concurrency=concurrency))
+        failures = [item.error for item in batch if item.error]
+        if failures:
+            raise RuntimeError(f"{len(failures)} ticket(s) failed; first error: {failures[0]}")
+        completed = [item.value for item in batch]
+    else:
+        completed = [triage_one(ticket) for ticket in tickets]
+
+    for ticket, completed_item in zip(tickets, completed, strict=True):
+        assert completed_item is not None
+        result, latency = completed_item
+        latencies_ms.append(latency)
 
         label = labels_by_id[ticket["id"]]
         prediction = result.as_dict()
@@ -110,7 +174,6 @@ def run(
 
         input_tokens += result.prompt_tokens
         output_tokens += result.completion_tokens
-        print(f"Processed {index}/{len(tickets)}: {ticket['id']}")
 
     total = len(tickets)
     accuracy = {
@@ -118,6 +181,11 @@ def run(
             "correct": correct[field],
             "total": total,
             "accuracy_pct": round(correct[field] / total * 100, 1),
+            "wilson_95": {
+                "point": wilson_interval(correct[field], total)[0],
+                "lower": wilson_interval(correct[field], total)[1],
+                "upper": wilson_interval(correct[field], total)[2],
+            },
             "mismatches": mismatches[field],
         }
         for field in FIELDS_TO_SCORE
@@ -156,9 +224,11 @@ def print_report(report: dict[str, Any]) -> None:
     print(f"Tickets evaluated: {report['evaluated']}")
     print("\nAccuracy:")
     for field, scores in report["accuracy"].items():
+        interval = scores["wilson_95"]
         print(
             f"  {field}: {scores['correct']}/{scores['total']} "
-            f"({scores['accuracy_pct']:.1f}%)"
+            f"({scores['accuracy_pct']:.1f}%, "
+            f"95% CI [{interval['lower']:.4f}, {interval['upper']:.4f}])"
         )
         for mismatch in scores["mismatches"]:
             print(
@@ -187,6 +257,8 @@ def main(argv: Sequence[str] | None = None) -> None:
         help="dev is the 40-ticket tuning set; holdout is 16 unseen tickets.",
     )
     parser.add_argument("--model", default=DEFAULT_MODEL)
+    parser.add_argument("--concurrency", type=int, default=config.BATCH_CONCURRENCY)
+    parser.add_argument("--max-cost-usd", type=float, default=1.0)
     parser.add_argument(
         "--output",
         type=Path,
@@ -207,8 +279,19 @@ def main(argv: Sequence[str] | None = None) -> None:
             parser.error("--limit must be at least 1")
         tickets = tickets[: args.limit]
 
+    if args.concurrency < 1:
+        parser.error("--concurrency must be at least 1")
+    if args.max_cost_usd < 0:
+        parser.error("--max-cost-usd must be non-negative")
+    maximum = estimated_max_cost(tickets)
+    if maximum > args.max_cost_usd:
+        parser.error(
+            f"Estimated maximum cost ${maximum:.6f} exceeds --max-cost-usd "
+            f"${args.max_cost_usd:.6f}; no API call was made."
+        )
+
     pipeline = TriagePipeline(LLMExtractor(model=args.model))
-    report = run(pipeline, tickets, labels, split=args.split)
+    report = run(pipeline, tickets, labels, split=args.split, concurrency=args.concurrency)
     print_report(report)
 
     output = args.output or PROJECT_ROOT / "reports" / f"{args.split}_report.json"

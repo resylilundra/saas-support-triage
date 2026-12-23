@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "KnowledgeBaseRetrievalEvaluationQuery",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "ticket_text",
+    "language",
+    "relevant_topic_id",
+    "relevant_article_ids",
+    "same_language_article_id"
+  ],
+  "properties": {
+    "id": {"type": "string", "minLength": 1},
+    "ticket_text": {"type": "string", "minLength": 10},
+    "language": {"type": "string", "enum": ["en", "de", "fr", "es"]},
+    "relevant_topic_id": {
+      "type": "string",
+      "enum": [
+        "login_sso",
+        "password_reset",
+        "billing_invoices",
+        "data_export",
+        "api_rate_limits",
+        "user_roles",
+        "notifications",
+        "integrations"
+      ]
+    },
+    "relevant_article_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {"type": "string"}
+    },
+    "same_language_article_id": {"type": "string"}
+  }
+}

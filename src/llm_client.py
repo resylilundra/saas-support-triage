@@ -5,10 +5,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Protocol
 
+from .config import CHAT_MODEL
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 POLICY = (PROJECT_ROOT / "data" / "triage_policy.md").read_text(encoding="utf-8")
-DEFAULT_MODEL = "gpt-4o-mini"
+DEFAULT_MODEL = CHAT_MODEL
 
 SYSTEM_PROMPT = f"""You triage inbound support tickets for Nimbus,
 a fictional SaaS workspace product.
@@ -48,6 +49,9 @@ class Extraction:
     payload: str
     prompt_tokens: int
     completion_tokens: int
+    model: str = ""
+    cache_hit: bool = False
+    fallback_used: bool = False
 
 
 class Extractor(Protocol):
@@ -66,10 +70,12 @@ class LLMExtractor:
         self,
         *,
         model: str = DEFAULT_MODEL,
+        system_prompt: str = SYSTEM_PROMPT,
         api_key: str | None = None,
         client_factory: ClientFactory | None = None,
     ) -> None:
         self.model = model
+        self.system_prompt = system_prompt
         self._api_key = api_key
         self._client_factory = client_factory
         self._client: Any | None = None
@@ -117,21 +123,25 @@ class LLMExtractor:
             temperature=0,
             response_format={"type": "json_object"},
             messages=[
-                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "system", "content": self.system_prompt},
                 {"role": "user", "content": user_content},
             ],
         )
 
-        if not response.choices:
+        choices = getattr(response, "choices", None)
+        if not choices:
             raise ValueError("The model response did not contain a completion.")
-        payload = response.choices[0].message.content
-        if not payload:
+        message = getattr(choices[0], "message", None)
+        payload = getattr(message, "content", None)
+        if not isinstance(payload, str) or not payload.strip():
             raise ValueError("The model returned an empty response.")
-        if response.usage is None:
+        usage = getattr(response, "usage", None)
+        if usage is None:
             raise ValueError("The API response did not include token usage.")
 
         return Extraction(
             payload=payload,
-            prompt_tokens=response.usage.prompt_tokens,
-            completion_tokens=response.usage.completion_tokens,
+            prompt_tokens=usage.prompt_tokens,
+            completion_tokens=usage.completion_tokens,
+            model=self.model,
         )

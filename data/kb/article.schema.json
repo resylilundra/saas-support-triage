@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SyntheticKnowledgeBaseArticle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "topic_id", "language", "title", "body"],
+  "properties": {
+    "id": {"type": "string", "pattern": "^kb-[a-z0-9-]+-(en|de|fr|es)$"},
+    "topic_id": {
+      "type": "string",
+      "enum": [
+        "login_sso",
+        "password_reset",
+        "billing_invoices",
+        "data_export",
+        "api_rate_limits",
+        "user_roles",
+        "notifications",
+        "integrations"
+      ]
+    },
+    "language": {"type": "string", "enum": ["en", "de", "fr", "es"]},
+    "title": {"type": "string", "minLength": 8},
+    "body": {"type": "string", "minLength": 500}
+  }
+}

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
 
-from .evaluate import get_paths, load_jsonl
+from .evaluate import get_paths, load_jsonl, wilson_interval
 
 try:
     from sklearn.feature_extraction.text import TfidfVectorizer
@@ -172,6 +172,11 @@ def score_predictions(
             "correct": correct,
             "total": total,
             "accuracy_pct": round(correct / total * 100, 1) if total else 0.0,
+            "wilson_95": {
+                "point": wilson_interval(correct, total)[0] if total else 0.0,
+                "lower": wilson_interval(correct, total)[1] if total else 0.0,
+                "upper": wilson_interval(correct, total)[2] if total else 0.0,
+            },
         },
         "macro_f1": round(float(f1_score(y_true, y_pred, average="macro", zero_division=0)), 4),
         "weighted_f1": round(
@@ -284,10 +289,16 @@ def print_report(report: dict[str, Any]) -> None:
         print(f"LLM comparison: {report['llm_report_used']}")
     for target, scores in report["targets"].items():
         accuracy = scores["accuracy"]
+        interval = accuracy.get("wilson_95")
         print(f"\n{target}:")
+        interval_text = ""
+        if interval:
+            interval_text = (
+                f", 95% CI [{interval['lower']:.4f}, {interval['upper']:.4f}]"
+            )
         print(
             f"  accuracy: {accuracy['correct']}/{accuracy['total']} "
-            f"({accuracy['accuracy_pct']:.1f}%)"
+            f"({accuracy['accuracy_pct']:.1f}%{interval_text})"
         )
         print(f"  macro_f1: {scores['macro_f1']:.4f}")
         print(f"  weighted_f1: {scores['weighted_f1']:.4f}")

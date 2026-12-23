@@ -6,3 +6,5 @@ __pycache__/
 
 # Generated evaluation reports
 reports/
+storage/
+experiments/output/

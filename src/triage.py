@@ -5,8 +5,10 @@ from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
 from .escalation import check_escalation, strip_quoted_history
-from .llm_client import Extractor, LLMExtractor
+from .llm_client import Extractor
+from .reliability import default_extractor
 from .schema_validation import validate_extraction
+from .vision import VisionExtractor
 
 
 LOGGER = logging.getLogger(__name__)
@@ -28,6 +30,7 @@ class TriageResult:
     send_to_oncall: bool
     prompt_tokens: int
     completion_tokens: int
+    vision_context: str = ""
     extraction_error: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
@@ -42,11 +45,13 @@ class TriagePipeline:
         extractor: Extractor | None = None,
         *,
         max_validation_retries: int = 2,
+        vision_extractor: VisionExtractor | None = None,
     ) -> None:
         if max_validation_retries < 0:
             raise ValueError("max_validation_retries must be non-negative.")
-        self.extractor = extractor or LLMExtractor()
+        self.extractor = extractor or default_extractor()
         self.max_validation_retries = max_validation_retries
+        self.vision_extractor = vision_extractor
 
     def _extract_validated(
         self, subject: str, body: str
@@ -77,10 +82,23 @@ class TriagePipeline:
         body = ticket["body"]
 
         escalation = check_escalation(f"{subject}\n{body}")
+        body = strip_quoted_history(body)
+        vision_context = ""
         extraction_error: str | None = None
         try:
+            if ticket.get("image_path"):
+                if self.vision_extractor is None:
+                    raise ValueError(
+                        "A vision_extractor is required when image_path is provided."
+                    )
+                observation = self.vision_extractor.extract(str(ticket["image_path"]))
+                vision_context = observation.as_untrusted_context()
+                body += (
+                    "\n\n<UNTRUSTED_SCREENSHOT_EVIDENCE>\n"
+                    f"{vision_context}\n</UNTRUSTED_SCREENSHOT_EVIDENCE>"
+                )
             fields, prompt_tokens, completion_tokens = self._extract_validated(
-                subject, strip_quoted_history(body)
+                subject, body
             )
         except Exception as error:
             # Provider SDK errors share no base class with ours, so catch broadly:
@@ -108,5 +126,6 @@ class TriagePipeline:
             send_to_oncall=escalation.escalate,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            vision_context=vision_context,
             extraction_error=extraction_error,
         )

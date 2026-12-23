@@ -365,8 +365,16 @@ def main():
 
     print("train", len(train_tickets), "test", len(test_tickets))
     for name, labels in [("train", train_labels), ("test", test_labels)]:
-        print(name, "issue_type", dict(sorted(Counter(label["issue_type"] for label in labels).items())))
-        print(name, "language", dict(sorted(Counter(label["language"] for label in labels).items())))
+        print(
+            name,
+            "issue_type",
+            dict(sorted(Counter(label["issue_type"] for label in labels).items())),
+        )
+        print(
+            name,
+            "language",
+            dict(sorted(Counter(label["language"] for label in labels).items())),
+        )
         esc = Counter(label["escalation_rule"] for label in labels)
         print(
             name,

@@ -161,3 +161,19 @@ def test_predictions_are_plain_strings():
 def test_missing_llm_report_is_an_error(tmp_path):
     with pytest.raises(SystemExit):
         baseline.main(["--llm-report", str(tmp_path / "missing.json")])
+
+
+def test_baseline_accuracy_includes_wilson_interval():
+    _require_sklearn()
+    accuracy = baseline.score_predictions(
+        [
+            baseline.Prediction("x1", "a", "a"),
+            baseline.Prediction("x2", "b", "b"),
+        ],
+        labels=["a", "b"],
+    )
+
+    interval = accuracy["accuracy"]["wilson_95"]
+    assert interval["point"] == 1.0
+    assert interval["lower"] == pytest.approx(0.3425, abs=0.001)
+    assert interval["upper"] == 1.0
