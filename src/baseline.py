@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import time
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Sequence
@@ -120,7 +120,7 @@ def train_and_predict(
     inference_ms = (time.perf_counter() - started_at) * 1000
 
     predictions = [
-        Prediction(id=ticket_id, true=true, predicted=pred)
+        Prediction(id=ticket_id, true=true, predicted=str(pred))
         for ticket_id, true, pred in zip(test_ids, y_true, y_pred, strict=True)
     ]
     return model, predictions, inference_ms
@@ -141,6 +141,7 @@ def score_predictions(
         y_true,
         y_pred,
         labels=labels,
+        average=None,
         zero_division=0,
     )
     per_class = {}
@@ -265,11 +266,11 @@ def run_baseline(
         "test_label_counts": {
             target: dict(sorted(counts.items())) for target, counts in test_counts.items()
         },
-        "llm_report_used": str(llm_report_path) if llm_report_path else None,
+        "llm_report_used": llm_report_path.as_posix() if llm_report_path else None,
         "notes": [
             "Baseline is evaluated as a side-by-side classifier, not wired into triage.",
             "Training uses only the train split; the test split is untouched.",
-            "With the current 40/16 dataset this is an illustrative small-data baseline.",
+            "All splits are synthetic, so scores do not represent real-ticket performance.",
         ],
     }
 
@@ -331,6 +332,8 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     if args.train_split == args.test_split:
         parser.error("--train-split and --test-split must differ.")
+    if args.llm_report is not None and not args.llm_report.is_file():
+        parser.error(f"--llm-report does not exist: {args.llm_report}")
 
     report = run_baseline(
         train_split=args.train_split,

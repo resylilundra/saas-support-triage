@@ -1,27 +1,34 @@
 from __future__ import annotations
 
+import logging
 from dataclasses import asdict, dataclass
 from typing import Any, Mapping
 
-from .escalation import check_escalation
+from .escalation import check_escalation, strip_quoted_history
 from .llm_client import Extractor, LLMExtractor
 from .schema_validation import validate_extraction
 
 
+LOGGER = logging.getLogger(__name__)
+
+
 @dataclass(frozen=True)
 class TriageResult:
+    """Routing plus model fields, which are None if an escalation outlived the LLM."""
+
     id: str
-    language: str
-    issue_type: str
-    priority: str
-    product_area: str
-    summary: str
+    language: str | None
+    issue_type: str | None
+    priority: str | None
+    product_area: str | None
+    summary: str | None
     escalation_required: bool
     escalation_rule: str | None
     escalation_evidence: str | None
     send_to_oncall: bool
     prompt_tokens: int
     completion_tokens: int
+    extraction_error: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -36,6 +43,8 @@ class TriagePipeline:
         *,
         max_validation_retries: int = 2,
     ) -> None:
+        if max_validation_retries < 0:
+            raise ValueError("max_validation_retries must be non-negative.")
         self.extractor = extractor or LLMExtractor()
         self.max_validation_retries = max_validation_retries
 
@@ -47,10 +56,10 @@ class TriagePipeline:
         completion_tokens = 0
 
         for attempt in range(self.max_validation_retries + 1):
-            extraction = self.extractor.extract(subject, body, feedback=feedback)
-            prompt_tokens += extraction.prompt_tokens
-            completion_tokens += extraction.completion_tokens
             try:
+                extraction = self.extractor.extract(subject, body, feedback=feedback)
+                prompt_tokens += extraction.prompt_tokens
+                completion_tokens += extraction.completion_tokens
                 return (
                     validate_extraction(extraction.payload),
                     prompt_tokens,
@@ -68,21 +77,36 @@ class TriagePipeline:
         body = ticket["body"]
 
         escalation = check_escalation(f"{subject}\n{body}")
-        fields, prompt_tokens, completion_tokens = self._extract_validated(
-            subject, body
-        )
+        extraction_error: str | None = None
+        try:
+            fields, prompt_tokens, completion_tokens = self._extract_validated(
+                subject, strip_quoted_history(body)
+            )
+        except Exception as error:
+            # Provider SDK errors share no base class with ours, so catch broadly:
+            # no model failure may hide an incident from on-call.
+            if not escalation.escalate:
+                raise
+            extraction_error = type(error).__name__
+            LOGGER.warning(
+                "Extraction failed (%s) for escalated ticket %s; returning routing only.",
+                extraction_error,
+                ticket["id"],
+            )
+            fields, prompt_tokens, completion_tokens = {}, 0, 0
 
         return TriageResult(
             id=ticket["id"],
-            language=fields["language"],
-            issue_type=fields["issue_type"],
-            priority=fields["priority"],
-            product_area=fields["product_area"],
-            summary=fields["summary"],
+            language=fields.get("language"),
+            issue_type=fields.get("issue_type"),
+            priority=fields.get("priority"),
+            product_area=fields.get("product_area"),
+            summary=fields.get("summary"),
             escalation_required=escalation.escalate,
             escalation_rule=escalation.rule,
             escalation_evidence=escalation.evidence,
             send_to_oncall=escalation.escalate,
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
+            extraction_error=extraction_error,
         )

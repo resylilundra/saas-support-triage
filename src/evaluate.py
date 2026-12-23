@@ -87,6 +87,11 @@ def run(
         started_at = time.perf_counter()
         result = pipeline.triage(ticket)
         latencies_ms.append((time.perf_counter() - started_at) * 1000)
+        if result.extraction_error is not None:
+            raise RuntimeError(
+                f"Extraction failed for {ticket['id']} ({result.extraction_error}); "
+                "refusing to score missing fields as model answers."
+            )
 
         label = labels_by_id[ticket["id"]]
         prediction = result.as_dict()

@@ -56,7 +56,6 @@ def test_run_baseline_reports_metrics_and_comparison(monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path)
 
     dev_tickets = load_jsonl(baseline.get_paths("dev")[0])
-    dev_labels = load_jsonl(baseline.get_paths("dev")[1])
     holdout_tickets = load_jsonl(baseline.get_paths("holdout")[0])
     holdout_labels = load_jsonl(baseline.get_paths("holdout")[1])
     gold = {label["id"]: label for label in holdout_labels}
@@ -145,3 +144,20 @@ def test_main_writes_baseline_report(monkeypatch, tmp_path):
 
     report = json.loads(output.read_text(encoding="utf-8"))
     assert report["targets"]["issue_type"]["accuracy"]["correct"] == 13
+
+
+def test_predictions_are_plain_strings():
+    _require_sklearn()
+    tickets = load_jsonl(baseline.get_paths("dev")[0])
+    labels = load_jsonl(baseline.get_paths("dev")[1])
+
+    _, predictions, _ = baseline.train_and_predict(
+        tickets, labels, tickets, labels, target="issue_type"
+    )
+
+    assert all(type(prediction.predicted) is str for prediction in predictions)
+
+
+def test_missing_llm_report_is_an_error(tmp_path):
+    with pytest.raises(SystemExit):
+        baseline.main(["--llm-report", str(tmp_path / "missing.json")])

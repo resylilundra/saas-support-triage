@@ -88,7 +88,7 @@ def test_invalid_model_payload_stops_the_pipeline():
     pipeline = TriagePipeline(extractor)
 
     with pytest.raises(ValueError, match="not valid JSON"):
-        pipeline.triage(ticket())
+        pipeline.triage(ticket(subject="Export fails", body="The export stops."))
 
 
 def test_retry_with_validation_feedback_counts_all_tokens():
@@ -129,6 +129,76 @@ def test_retries_are_bounded():
     pipeline = TriagePipeline(extractor, max_validation_retries=2)
 
     with pytest.raises(ValueError, match="not valid JSON"):
-        pipeline.triage(ticket())
+        pipeline.triage(ticket(subject="Export fails", body="The export stops."))
 
     assert extractor.calls == 3
+
+
+def test_quoted_history_is_not_sent_to_the_model():
+    extractor = FakeExtractor(fields())
+
+    TriagePipeline(extractor).triage(
+        ticket(subject="Invoice", body="Please check it.\n> The service was down.")
+    )
+
+    assert extractor.calls[0][1] == "Please check it."
+
+
+def test_empty_model_response_is_retried():
+    class EmptyThenValid(FakeExtractor):
+        def extract(self, subject, body, *, feedback=None):
+            if feedback is None:
+                raise ValueError("The model returned an empty response.")
+            return super().extract(subject, body, feedback=feedback)
+
+    result = TriagePipeline(EmptyThenValid(fields())).triage(ticket())
+
+    assert result.issue_type == "bug"
+
+
+def test_negative_retry_count_is_rejected():
+    with pytest.raises(ValueError, match="non-negative"):
+        TriagePipeline(FakeExtractor(fields()), max_validation_retries=-1)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ValueError("bad output"),
+        RuntimeError("no key"),
+        TimeoutError("slow"),
+        type("ProviderError", (Exception,), {})("down"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("text", "rule"),
+    [
+        ("The service is down for everyone.", "service_wide_outage"),
+        ("I can see another company's invoices.", "data_exposure"),
+        ("We leaked our API key.", "credential_leak"),
+    ],
+)
+def test_escalation_survives_model_failure(error, text, rule):
+    class FailingExtractor:
+        def extract(self, subject, body, *, feedback=None):
+            raise error
+
+    result = TriagePipeline(FailingExtractor()).triage(ticket(subject="Help", body=text))
+
+    assert result.send_to_oncall is True
+    assert result.escalation_required is True
+    assert result.escalation_rule == rule
+    assert result.escalation_evidence
+    assert result.issue_type is None
+    assert result.extraction_error == type(error).__name__
+
+
+def test_model_failure_without_escalation_still_raises():
+    class FailingExtractor:
+        def extract(self, subject, body, *, feedback=None):
+            raise TimeoutError("slow")
+
+    with pytest.raises(TimeoutError):
+        TriagePipeline(FailingExtractor()).triage(
+            ticket(subject="Export fails", body="The export stops.")
+        )

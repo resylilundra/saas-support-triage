@@ -85,3 +85,85 @@ def test_unrelated_negation_does_not_hide_real_incident():
     )
 
     assert result.escalate is True
+
+
+@pytest.mark.parametrize(
+    ("text", "expected_rule"),
+    [
+        ("Nobody can log in.", "service_wide_outage"),
+        ("Everyone is locked out of Nimbus.", "service_wide_outage"),
+        ("Der Dienst ist für alle ausgefallen.", "service_wide_outage"),
+        ("Nimbus ist für alle nicht erreichbar.", "service_wide_outage"),
+        ("El servicio está caído para todos.", "service_wide_outage"),
+        ("Toute l\u2019équipe ne peut plus accéder à Nimbus.", "service_wide_outage"),
+        ("We can see other customers' invoices.", "data_exposure"),
+        ("Wir sehen fremde Rechnungen.", "data_exposure"),
+        ("Je vois les factures d'un autre client.", "data_exposure"),
+        ("Veo facturas de otro cliente.", "data_exposure"),
+        ("We leaked our API key.", "credential_leak"),
+        ("Unser API-Schlüssel wurde veröffentlicht.", "credential_leak"),
+        ("Notre clé API est exposée publiquement.", "credential_leak"),
+    ],
+)
+def test_common_incident_phrasings_escalate(text, expected_rule):
+    assert check_escalation(text).rule == expected_rule
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The outage is not resolved.",
+        "The outage has not been fixed yet.",
+        "Der Ausfall ist noch nicht behoben.",
+        "La panne n'est pas résolue.",
+        "La caída no está resuelta.",
+        "We can't work because of the outage.",
+        "Nothing works because of the outage.",
+        "Wir können wegen des Ausfalls nicht arbeiten.",
+        "No podemos trabajar debido a la caída.",
+    ],
+)
+def test_unresolved_or_blocking_incident_is_not_treated_as_negated(text):
+    assert check_escalation(text).rule == "service_wide_outage"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "This is not because of an outage.",
+        "Nobody can open the PDF I uploaded.",
+        "La caída está resuelta, gracias.",
+        "La panne est résolue, merci.",
+        "How do I store other customers' invoices?",
+        "We have not leaked our API key.",
+    ],
+)
+def test_similar_non_incidents_do_not_escalate(text):
+    assert check_escalation(text).escalate is False
+
+
+@pytest.mark.parametrize(
+    "header",
+    [
+        "On 3 November Clara wrote:",
+        "Am 3. November schrieb Clara:",
+        "Le 3 novembre, Clara a écrit :",
+        "El 3 de noviembre, Clara escribió:",
+        "-----Original Message-----",
+    ],
+)
+def test_history_headers_are_stripped_in_every_language(header):
+    text = f"Thanks, all good.\n\n{header}\nThere is an outage."
+
+    assert strip_quoted_history(text).strip() == "Thanks, all good."
+    assert check_escalation(text).escalate is False
+
+
+def test_reply_below_quoted_history_still_escalates():
+    text = (
+        "On Monday Clara wrote:\n> How is it going?\n\n"
+        "Nobody in the office can sign in."
+    )
+
+    assert strip_quoted_history(text) == "Nobody in the office can sign in."
+    assert check_escalation(text).rule == "service_wide_outage"

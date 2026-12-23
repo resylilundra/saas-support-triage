@@ -66,7 +66,7 @@ def cases_en():
         ("Where can I change the billing email?", "Quick question: where can I change the email address that receives invoices? I looked in Settings but couldn't find it.\n\n{name}", "other", "low", "billing", False, None),
         ("How do I update the payment card?", "Hi,\n\nhow do I update the card used for monthly payments? I can't find the option.\n\nThanks,\n{name}", "other", "low", "billing", False, None),
         ("How to download old invoices?", "Hello,\n\nwhere can I download invoices from previous months? I only see the current one.\n\n{name}", "other", "low", "billing", False, None),
-        ("General question about plans", "Hi,\n\ncan you explain the difference between your workspace plans? I'm not sure which one fits us.\n\n{name}", "other", "low", "general", False, None),
+        ("General question about plans", "Hi,\n\ncan you explain the difference between your workspace plans? I'm not sure which one fits us.\n\n{name}", "other", "low", "billing", False, None),
         ("How to invite a guest?", "Hello,\n\nhow can I invite a guest to only one workspace? I couldn't find clear steps.\n\n{name}", "other", "low", "admin_console", False, None),
         ("How to use notification settings?", "Hi,\n\nwhere can I choose which task notifications I receive?\n\n{name}", "other", "low", "notifications", False, None),
     ])
@@ -122,7 +122,7 @@ def cases_de():
         ("Wo kann ich die Rechnungs-E-Mail ändern?", "Kurze Frage: wo kann ich die E-Mail-Adresse für Rechnungen ändern? Ich finde die Option nicht.\n\n{name}", "other", "low", "billing", False, None),
         ("Wie aktualisiere ich die Zahlungskarte?", "Guten Tag,\n\nwie kann ich die Karte für monatliche Zahlungen aktualisieren?\n\n{name}", "other", "low", "billing", False, None),
         ("Wie lade ich alte Rechnungen herunter?", "Hallo,\n\nwo kann ich Rechnungen früherer Monate herunterladen?\n\n{name}", "other", "low", "billing", False, None),
-        ("Allgemeine Frage zu Plänen", "Hallo,\n\nkönnen Sie die Unterschiede zwischen den Workspace-Plänen erklären?\n\n{name}", "other", "low", "general", False, None),
+        ("Allgemeine Frage zu Plänen", "Hallo,\n\nkönnen Sie die Unterschiede zwischen den Workspace-Plänen erklären?\n\n{name}", "other", "low", "billing", False, None),
         ("Wie lade ich einen Gast ein?", "Guten Tag,\n\nwie kann ich einen Gast nur für einen Workspace einladen?\n\n{name}", "other", "low", "admin_console", False, None),
         ("Wie nutze ich Benachrichtigungseinstellungen?", "Hallo,\n\nwo kann ich auswählen, welche Aufgaben-Benachrichtigungen ich erhalte?\n\n{name}", "other", "low", "notifications", False, None),
     ])
@@ -178,7 +178,7 @@ def cases_fr():
         ("Où changer l'e-mail de facturation ?", "Question rapide : où puis-je changer l'adresse e-mail qui reçoit les factures ?\n\n{name}", "other", "low", "billing", False, None),
         ("Comment mettre à jour la carte de paiement ?", "Bonjour,\n\ncomment mettre à jour la carte utilisée pour les paiements mensuels ?\n\n{name}", "other", "low", "billing", False, None),
         ("Comment télécharger d'anciennes factures ?", "Bonjour,\n\noù puis-je télécharger les factures des mois précédents ?\n\n{name}", "other", "low", "billing", False, None),
-        ("Question générale sur les forfaits", "Bonjour,\n\npouvez-vous expliquer la différence entre vos forfaits d'espace de travail ?\n\n{name}", "other", "low", "general", False, None),
+        ("Question générale sur les forfaits", "Bonjour,\n\npouvez-vous expliquer la différence entre vos forfaits d'espace de travail ?\n\n{name}", "other", "low", "billing", False, None),
         ("Comment inviter un invité ?", "Bonjour,\n\ncomment inviter un invité dans un seul espace de travail ?\n\n{name}", "other", "low", "admin_console", False, None),
         ("Comment utiliser les paramètres de notification ?", "Bonjour,\n\noù puis-je choisir les notifications de tâches que je reçois ?\n\n{name}", "other", "low", "notifications", False, None),
     ])
@@ -234,7 +234,7 @@ def cases_es():
         ("¿Dónde cambio el correo de facturación?", "Pregunta rápida: ¿dónde puedo cambiar el correo que recibe las facturas? No lo encuentro.\n\n{name}", "other", "low", "billing", False, None),
         ("¿Cómo actualizo la tarjeta de pago?", "Hola,\n\n¿cómo actualizo la tarjeta usada para los pagos mensuales?\n\n{name}", "other", "low", "billing", False, None),
         ("¿Cómo descargo facturas antiguas?", "Hola,\n\n¿dónde puedo descargar facturas de meses anteriores?\n\n{name}", "other", "low", "billing", False, None),
-        ("Pregunta general sobre planes", "Hola,\n\n¿podéis explicar la diferencia entre los planes de espacio de trabajo?\n\n{name}", "other", "low", "general", False, None),
+        ("Pregunta general sobre planes", "Hola,\n\n¿podéis explicar la diferencia entre los planes de espacio de trabajo?\n\n{name}", "other", "low", "billing", False, None),
         ("¿Cómo invito a un invitado?", "Hola,\n\n¿cómo puedo invitar a un invitado solo a un espacio de trabajo?\n\n{name}", "other", "low", "admin_console", False, None),
         ("¿Cómo uso los ajustes de notificaciones?", "Hola,\n\n¿dónde puedo elegir qué notificaciones de tareas recibo?\n\n{name}", "other", "low", "notifications", False, None),
     ])
@@ -321,7 +321,7 @@ def build_split(by_type, count_per_type, lang, split_name, rng, escalation_patte
 
 
 def write_jsonl(path, rows):
-    with path.open("w", encoding="utf-8") as f:
+    with path.open("w", encoding="utf-8", newline="\n") as f:
         for row in rows:
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
@@ -365,9 +365,9 @@ def main():
 
     print("train", len(train_tickets), "test", len(test_tickets))
     for name, labels in [("train", train_labels), ("test", test_labels)]:
-        print(name, "issue_type", dict(sorted(Counter(l["issue_type"] for l in labels).items())))
-        print(name, "language", dict(sorted(Counter(l["language"] for l in labels).items())))
-        esc = Counter(l["escalation_rule"] for l in labels)
+        print(name, "issue_type", dict(sorted(Counter(label["issue_type"] for label in labels).items())))
+        print(name, "language", dict(sorted(Counter(label["language"] for label in labels).items())))
+        esc = Counter(label["escalation_rule"] for label in labels)
         print(
             name,
             "escalation",

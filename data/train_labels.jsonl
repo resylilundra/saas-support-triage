@@ -36,8 +36,8 @@
 {"id": "en-train-086", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-057", "language": "es", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-032", "language": "fr", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
-{"id": "es-train-082", "language": "es", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
-{"id": "fr-train-088", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "es-train-082", "language": "es", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
+{"id": "fr-train-088", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-074", "language": "es", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-044", "language": "de", "issue_type": "bug", "priority": "normal", "product_area": "admin_console", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-054", "language": "de", "issue_type": "bug", "priority": "normal", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
@@ -80,7 +80,7 @@
 {"id": "es-train-018", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-084", "language": "en", "issue_type": "other", "priority": "low", "product_area": "notifications", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-037", "language": "en", "issue_type": "bug", "priority": "urgent", "product_area": "web_app", "escalation_required": true, "escalation_rule": "service_wide_outage"}
-{"id": "fr-train-082", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "fr-train-082", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-024", "language": "es", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-012", "language": "fr", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-015", "language": "fr", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
@@ -90,9 +90,9 @@
 {"id": "en-train-042", "language": "en", "issue_type": "bug", "priority": "normal", "product_area": "integrations", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-056", "language": "en", "issue_type": "feature_request", "priority": "low", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-074", "language": "de", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
-{"id": "de-train-088", "language": "de", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "de-train-088", "language": "de", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-085", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
-{"id": "es-train-088", "language": "es", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "es-train-088", "language": "es", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-089", "language": "es", "issue_type": "other", "priority": "low", "product_area": "admin_console", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-044", "language": "en", "issue_type": "bug", "priority": "normal", "product_area": "admin_console", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-083", "language": "en", "issue_type": "other", "priority": "low", "product_area": "admin_console", "escalation_required": false, "escalation_rule": null}
@@ -156,7 +156,7 @@
 {"id": "fr-train-060", "language": "fr", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-011", "language": "de", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-070", "language": "en", "issue_type": "feature_request", "priority": "low", "product_area": "integrations", "escalation_required": false, "escalation_rule": null}
-{"id": "en-train-076", "language": "en", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "en-train-076", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-079", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-079", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-085", "language": "es", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
@@ -185,7 +185,7 @@
 {"id": "fr-train-057", "language": "fr", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-011", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-050", "language": "es", "issue_type": "bug", "priority": "normal", "product_area": "integrations", "escalation_required": false, "escalation_rule": null}
-{"id": "de-train-082", "language": "de", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "de-train-082", "language": "de", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-014", "language": "fr", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-017", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-041", "language": "fr", "issue_type": "bug", "priority": "normal", "product_area": "notifications", "escalation_required": false, "escalation_rule": null}
@@ -208,11 +208,11 @@
 {"id": "es-train-003", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-020", "language": "en", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-073", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
-{"id": "en-train-088", "language": "en", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "en-train-088", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-039", "language": "de", "issue_type": "bug", "priority": "urgent", "product_area": "admin_console", "escalation_required": true, "escalation_rule": "data_exposure"}
 {"id": "es-train-090", "language": "es", "issue_type": "other", "priority": "low", "product_area": "notifications", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-063", "language": "de", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
-{"id": "es-train-076", "language": "es", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "es-train-076", "language": "es", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-055", "language": "en", "issue_type": "feature_request", "priority": "low", "product_area": "integrations", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-048", "language": "de", "issue_type": "bug", "priority": "normal", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-046", "language": "de", "issue_type": "bug", "priority": "normal", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
@@ -278,7 +278,7 @@
 {"id": "en-train-007", "language": "en", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-068", "language": "fr", "issue_type": "feature_request", "priority": "low", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-069", "language": "es", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
-{"id": "en-train-082", "language": "en", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "en-train-082", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-035", "language": "fr", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-087", "language": "en", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-060", "language": "de", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
@@ -318,7 +318,7 @@
 {"id": "de-train-009", "language": "de", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-009", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-058", "language": "de", "issue_type": "feature_request", "priority": "low", "product_area": "integrations", "escalation_required": false, "escalation_rule": null}
-{"id": "de-train-076", "language": "de", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "de-train-076", "language": "de", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-020", "language": "de", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-028", "language": "es", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-068", "language": "en", "issue_type": "feature_request", "priority": "low", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
@@ -339,7 +339,7 @@
 {"id": "de-train-033", "language": "de", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-052", "language": "de", "issue_type": "bug", "priority": "normal", "product_area": "admin_console", "escalation_required": false, "escalation_rule": null}
 {"id": "fr-train-029", "language": "fr", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
-{"id": "fr-train-076", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "general", "escalation_required": false, "escalation_rule": null}
+{"id": "fr-train-076", "language": "fr", "issue_type": "other", "priority": "low", "product_area": "billing", "escalation_required": false, "escalation_rule": null}
 {"id": "es-train-046", "language": "es", "issue_type": "bug", "priority": "normal", "product_area": "web_app", "escalation_required": false, "escalation_rule": null}
 {"id": "en-train-066", "language": "en", "issue_type": "feature_request", "priority": "low", "product_area": "mobile_app", "escalation_required": false, "escalation_rule": null}
 {"id": "de-train-029", "language": "de", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}

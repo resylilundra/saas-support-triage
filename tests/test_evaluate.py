@@ -131,3 +131,14 @@ def test_main_writes_holdout_report(monkeypatch, tmp_path):
     assert report["evaluated"] == 16
     for scores in report["accuracy"].values():
         assert scores["correct"] == 16
+
+
+def test_run_refuses_to_score_failed_extractions():
+    class FailingExtractor:
+        def extract(self, subject, body, *, feedback=None):
+            raise TimeoutError("slow")
+
+    ticket = {"id": "x", "subject": "Help", "body": "The service is down for everyone."}
+
+    with pytest.raises(RuntimeError, match="Extraction failed for x"):
+        evaluate.run(TriagePipeline(FailingExtractor()), [ticket], [{"id": "x"}])

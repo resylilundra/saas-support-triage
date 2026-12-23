@@ -113,3 +113,15 @@ def test_extractor_does_not_hide_api_errors(monkeypatch):
 
     with pytest.raises(RuntimeError, match="API unavailable"):
         extractor.extract("s", "b")
+
+
+def test_extractor_rejects_response_without_choices():
+    completions = SimpleNamespace(
+        create=lambda **request: SimpleNamespace(choices=[], usage=None)
+    )
+    extractor = llm_client.LLMExtractor(
+        api_key="test-key", client_factory=make_client_factory(completions)
+    )
+
+    with pytest.raises(ValueError, match="did not contain a completion"):
+        extractor.extract("s", "b")

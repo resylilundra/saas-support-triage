@@ -3,7 +3,7 @@
 {"id": "t03", "language": "fr", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "t04", "language": "es", "issue_type": "login", "priority": "normal", "product_area": "authentication", "escalation_required": false, "escalation_rule": null}
 {"id": "t05", "language": "en", "issue_type": "bug", "priority": "urgent", "product_area": "web_app", "escalation_required": true, "escalation_rule": "service_wide_outage"}
-{"id": "t06", "language": "de", "issue_type": "login", "priority": "urgent", "product_area": "authentication", "escalation_required": true, "escalation_rule": "service_wide_outage"}
+{"id": "t06", "language": "de", "issue_type": "bug", "priority": "urgent", "product_area": "web_app", "escalation_required": true, "escalation_rule": "service_wide_outage"}
 {"id": "t07", "language": "fr", "issue_type": "bug", "priority": "urgent", "product_area": "web_app", "escalation_required": true, "escalation_rule": "service_wide_outage"}
 {"id": "t08", "language": "es", "issue_type": "bug", "priority": "urgent", "product_area": "web_app", "escalation_required": true, "escalation_rule": "service_wide_outage"}
 {"id": "t09", "language": "en", "issue_type": "billing", "priority": "normal", "product_area": "billing", "escalation_required": false, "escalation_rule": null}

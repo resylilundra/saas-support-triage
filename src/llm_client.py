@@ -122,6 +122,8 @@ class LLMExtractor:
             ],
         )
 
+        if not response.choices:
+            raise ValueError("The model response did not contain a completion.")
         payload = response.choices[0].message.content
         if not payload:
             raise ValueError("The model returned an empty response.")
