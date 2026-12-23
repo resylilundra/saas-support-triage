@@ -127,15 +127,24 @@ class LLMExtractor:
         self, subject: str, body: str, *, feedback: str | None = None
     ) -> Extraction:
         client = self._get_client()
+        # Drafting and judging reuse this client with their own system prompt and
+        # schema, so the triage wording must not reach them.
+        is_triage = self.system_prompt == SYSTEM_PROMPT
         user_content = (
             "Extract the triage fields from this ticket.\n"
             f"Subject: {subject}\nBody: {body}"
+            if is_triage
+            else f"Task: {subject}\n{body}"
         )
         if feedback:
             user_content += (
                 "\n\nYour previous response failed validation: "
-                f"{feedback}\nReturn a corrected JSON object with the five "
-                "required fields only."
+                f"{feedback}\nReturn a corrected JSON object with "
+                + (
+                    "the five required fields only."
+                    if is_triage
+                    else "exactly the fields required by the system instructions."
+                )
             )
         response = client.chat.completions.create(
             model=self.model,

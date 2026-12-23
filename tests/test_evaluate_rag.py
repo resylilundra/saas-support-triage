@@ -98,7 +98,7 @@ def test_judge_retries_schema_failure_and_delimits_untrusted_data():
             payload = (
                 '{"groundedness":"unknown","reason":"invalid"}'
                 if feedback is None
-                else '{"groundedness":"grounded","reason":"Supported by article."}'
+                else '{"groundedness":"grounded","answers_question":true,"reason":"Supported by article."}'
             )
             return Extraction(payload, 12, 3)
 

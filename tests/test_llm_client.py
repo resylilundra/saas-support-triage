@@ -160,3 +160,17 @@ def test_reasoning_models_get_no_temperature():
 
     assert completions.request["reasoning_effort"] == "none"
     assert "temperature" not in completions.request
+
+
+def test_custom_prompt_never_receives_triage_wording(monkeypatch):
+    completions = FakeCompletions(payload="{}")
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    extractor = llm_client.LLMExtractor(
+        system_prompt="Draft an answer.", client_factory=make_client_factory(completions)
+    )
+
+    extractor.extract("Draft a reply", "evidence", feedback="bad citation")
+
+    content = completions.request["messages"][1]["content"]
+    assert "Draft a reply" in content and "bad citation" in content
+    assert "triage" not in content and "five" not in content

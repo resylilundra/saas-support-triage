@@ -3,12 +3,13 @@
   "title": "GroundednessJudgeResult",
   "type": "object",
   "additionalProperties": false,
-  "required": ["groundedness", "reason"],
+  "required": ["groundedness", "answers_question", "reason"],
   "properties": {
     "groundedness": {
       "type": "string",
       "enum": ["grounded", "partially", "not"]
     },
+    "answers_question": {"type": "boolean"},
     "reason": {"type": "string", "maxLength": 300}
   }
 }

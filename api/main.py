@@ -23,6 +23,7 @@ from src import config
 from src.escalation import check_escalation
 from src.factories import make_embedder, make_vector_store
 from src.rag.answer import AnswerGenerator, TriageAnswerResult, triage_and_answer
+from src.rag.quality import QualityControlledAnswerer
 from src.rag.retrieve import Retriever
 from src.triage import TriagePipeline
 from src.structured_logging import configure_json_logging, ticket_metadata
@@ -76,6 +77,10 @@ class AnswerResponse(BaseModel):
     insufficient_context: bool
     embedding_tokens: int
     embedding_cost_usd: float
+    needs_human_review: bool
+    quality_check: str
+    quality_reason: str | None
+    rewrites: int
 
 
 IMAGE_SIGNATURES = {b"\x89PNG\r\n\x1a\n": ".png", b"\xff\xd8\xff": ".jpg"}
@@ -116,7 +121,7 @@ def _pipeline_ticket(ticket: TicketRequest) -> Iterator[dict[str, Any]]:
         yield {**data, "image_path": str(path)}
 
 
-def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]:
+def _default_dependencies() -> tuple[TriagePipeline, Retriever, QualityControlledAnswerer]:
     if config.EMBEDDING_PROVIDER == "fake" and not config.ALLOW_FAKE_EMBEDDINGS:
         raise RuntimeError(
             "EMBEDDING_PROVIDER=fake returns meaningless search results. Use local or "
@@ -125,14 +130,14 @@ def _default_dependencies() -> tuple[TriagePipeline, Retriever, AnswerGenerator]
     triage_pipeline = TriagePipeline(vision_extractor=OpenAIVisionExtractor())
     embedder = make_embedder()
     store = make_vector_store(embedder)
-    return triage_pipeline, Retriever(embedder, store), AnswerGenerator()
+    return triage_pipeline, Retriever(embedder, store), QualityControlledAnswerer()
 
 
 def create_app(
     *,
     triage_pipeline: TriagePipeline | None = None,
     retriever: Retriever | None = None,
-    answerer: AnswerGenerator | None = None,
+    answerer: AnswerGenerator | QualityControlledAnswerer | None = None,
     api_key: str | None = None,
     max_request_bytes: int = config.MAX_REQUEST_BYTES,
 ) -> FastAPI:

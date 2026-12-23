@@ -25,7 +25,8 @@ A clean-room portfolio project: triage Nimbus support tickets (English, German, 
 2. **Deterministic escalation (Python, not the LLM):** named regex rules detect `service_wide_outage`, `data_exposure`, and `credential_leak`. They set `escalation_required`, `escalation_rule`, `escalation_evidence`, and `send_to_oncall`. The model cannot override routing (prompt-injection resistant for escalation).
 3. **LLM extraction:** model returns 5 strict fields — `language`, `issue_type`, `priority`, `product_area`, `summary` (JSON Schema, `additionalProperties: false`, enums). Invalid output triggers a bounded retry with validation feedback; persistent failure raises, unless the ticket is escalated: then the on-call routing is still returned, with null model fields and `extraction_error` set.
 4. **Grounded answer (RAG):** non-escalated tickets retrieve relevant KB passages and draft a schema-validated answer with article citations. Ticket and article text are delimited as untrusted data; citations are checked against retrieved article IDs.
-5. **Evaluation:** scores field accuracy/mismatches, latency, tokens, and estimated API cost against gold labels (`summary` not scored).
+5. **Quality control:** a second model (`REVIEW_MODEL`) checks that each draft is supported by its articles and answers the question. A rejected draft is rewritten once (`ANSWER_MAX_REWRITES`); if it fails again, or the review itself fails, the draft is withheld and `needs_human_review` is true.
+6. **Evaluation:** scores field accuracy/mismatches, latency, tokens, and estimated API cost against gold labels (`summary` not scored).
 
 **Safety invariant:** when deterministic rules require escalation, the answer
 pipeline returns routing information with `draft=None` and calls neither the
@@ -46,6 +47,9 @@ ticket (+ optional screenshot)
                                                                |
                                                                v
                                                 grounded draft + checked citations
+                                                               |
+                                                               v
+                                       second-model review -> rewrite once -> person
 
 LLM calls: bounded validation retry -> transient-failure fallback -> SQLite cache
 ```
@@ -278,6 +282,7 @@ after manually reviewing the examples.
 
 - **Safety first:** escalation/routing is deterministic, tested, and non-overridable; escalated tickets bypass retrieval and answer generation.
 - **Grounding boundary:** answer output is schema-checked, citations must reference retrieved articles, and persistent validation failures return an empty draft with insufficient context.
+- **Knowledge base is a placeholder:** in all 32 articles, four of the five sections are identical across topics and give no product-specific steps. Real-model checks therefore often return no draft, even for "I forgot my password". This is the correct response to that content, not a retrieval failure.
 - **Robust input handling:** quoted/forwarded history removed; negated/resolved and single-customer cases suppressed to reduce false escalations (regex can still miss paraphrases or over-trigger).
 - **Strict contract:** JSON Schema boundary + bounded validation retries with token accounting; policy lives in data.
 - **Limits:** summaries are unscored; citation membership is not factual entailment; fake embeddings test plumbing rather than retrieval quality; screenshot fixtures are synthetic; local cache/Qdrant need a single instance; no real PII or traffic was used.

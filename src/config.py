@@ -38,6 +38,9 @@ VECTOR_STORE = os.getenv("VECTOR_STORE", "qdrant")
 CHAT_FALLBACK_MODELS = tuple(
     value.strip() for value in os.getenv("CHAT_FALLBACK_MODELS", "gpt-5.4-mini").split(",") if value.strip()
 )
+# Reviews drafts, so it should differ from CHAT_MODEL.
+REVIEW_MODEL = os.getenv("REVIEW_MODEL", "gpt-5.4-mini")
+ANSWER_MAX_REWRITES = int(os.getenv("ANSWER_MAX_REWRITES", "1"))
 LLM_CACHE_PATH = os.getenv("LLM_CACHE_PATH", str(PROJECT_ROOT / "storage" / "llm_cache.sqlite3"))
 LLM_MAX_ATTEMPTS_PER_MODEL = int(os.getenv("LLM_MAX_ATTEMPTS_PER_MODEL", "2"))
 LLM_TOTAL_TIME_BUDGET_SECONDS = float(os.getenv("LLM_TOTAL_TIME_BUDGET_SECONDS", "30"))

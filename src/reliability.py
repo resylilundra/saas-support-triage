@@ -18,7 +18,7 @@ from .llm_client import Extraction, Extractor, LLMExtractor
 
 
 LOGGER = logging.getLogger(__name__)
-PROMPT_VERSION = "1"
+PROMPT_VERSION = "2"
 SCHEMA_VERSION = "1"
 
 
@@ -125,9 +125,12 @@ class CachedFallbackExtractor:
         raise last_error
 
 
-def default_extractor(*, system_prompt: str | None = None) -> CachedFallbackExtractor:
+def default_extractor(
+    *, system_prompt: str | None = None, models: Sequence[str] | None = None
+) -> CachedFallbackExtractor:
     """Build the configured model chain used by application entry points."""
-    models = (config.CHAT_MODEL, *config.CHAT_FALLBACK_MODELS)
+    if models is None:
+        models = (config.CHAT_MODEL, *config.CHAT_FALLBACK_MODELS)
     # This wrapper owns retries, so the SDK must not add its own on top.
     kwargs = {"system_prompt": system_prompt} if system_prompt else {}
     return CachedFallbackExtractor(

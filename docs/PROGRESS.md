@@ -51,6 +51,12 @@
 - Status: DONE
 - AUTHOR ACTION completed: one CPU fine-tuning run and one final retrieval holdout comparison; no tuning followed the holdout.
 
+## Automatic quality control
+
+- Status: DONE (`src/rag/quality.py`); checked with real models on four cases.
+- Exact next step: write topic-specific steps in the KB articles, which currently
+  share generic text, then re-measure retrieval on `kb_eval_dev`.
+
 ## Task 10: Runbook and interview preparation
 
 - Status: IN PROGRESS
